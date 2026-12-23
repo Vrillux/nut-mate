@@ -6,7 +6,7 @@ Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli l
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://claude.ai/artifact/C9zxcqxVgvSc3pVkE9Xq8B)**
+**[Prova la demo](https://vrillux.github.io/nut-mate/)**
 
 ## Cosa fa
 

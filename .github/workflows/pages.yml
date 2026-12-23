@@ -14,11 +14,19 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - run: npm test
+      # i file del sito si caricano qui e non in deploy: GitHub può metterci qualche secondo a renderli visibili
+      - name: Raccoglie i file del sito
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: mkdir _site && cp -r index.html gen.js i18n.js favicon.svg vendor LICENSE _site/
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _site
 
   deploy:
     needs: test
@@ -27,7 +35,6 @@ jobs:
     permissions:
       pages: write
       id-token: write
-      contents: read
     concurrency:
       group: pages
       cancel-in-progress: true
@@ -35,12 +42,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Raccoglie i file del sito
-        run: mkdir _site && cp -r index.html gen.js i18n.js favicon.svg vendor LICENSE _site/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

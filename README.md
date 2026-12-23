@@ -6,7 +6,7 @@ Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
-**[Try the demo](https://claude.ai/artifact/C9zxcqxVgvSc3pVkE9Xq8B)**
+**[Try the demo](https://vrillux.github.io/nut-mate/)**
 
 ## What it does
 
