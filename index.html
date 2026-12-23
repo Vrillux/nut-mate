@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nut-mate · Generatore di viti e dadi</title>
+<meta name="description" content="Generatore gratuito di viti, dadi e rondelle da stampare in 3D. Free generator of 3D-printable screws, nuts and washers.">
+<meta property="og:title" content="nut-mate">
+<meta property="og:description" content="Viti e dadi da stampare in 3D, in STL. 3D-printable screws and nuts, as STL.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;font-weight:400 600;font-display:swap;src:url(vendor/fonts/Inter.woff2) format("woff2")}
+@font-face{font-family:"Libre Caslon Text";font-weight:400;font-display:swap;src:url(vendor/fonts/LibreCaslonText.woff2) format("woff2")}
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eeee);--mut:light-dark(#646b72,#93a2a4);
+  --line:light-dark(#e6e9ec,#1f2c2f);--field:light-dark(#f3f5f6,#142023);--hov:light-dark(#e9edef,#1a292d);
+  --acc:light-dark(#0b5d63,#5cc2c3);--on:light-dark(#ffffff,#05272a);--warn:light-dark(#b3261e,#ff8f84);
+  --s1:light-dark(#fbfcfc,#142226);--s2:light-dark(#dfe5e7,#070d0f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);-webkit-font-smoothing:antialiased}
+aside{overflow-y:auto;padding:28px 24px 0;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:24px}
+aside>*{flex-shrink:0}
+h1{font:400 34px/1.05 "Libre Caslon Text",Georgia,serif;margin:0;letter-spacing:-.01em}
+.sub{margin:6px 0 0;color:var(--mut)}
+
+/* interruttore Standard / Avanzata */
+.sw{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;height:44px;margin-top:18px;border-radius:12px;background:var(--field);border:0;padding:4px;cursor:pointer;font:500 14px Inter,sans-serif}
+.sw::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:9px;background:var(--bg);box-shadow:0 1px 3px #0000001f,0 0 0 1px var(--line);transition:transform .2s ease}
+.sw[aria-checked=true]::before{transform:translateX(100%)}
+.sw span{position:relative;display:flex;align-items:center;justify-content:center;color:var(--mut)}
+.sw i{display:none}
+.sw[aria-checked=false] span:first-child,.sw[aria-checked=true] span:last-child{color:var(--ink)}
+
+/* schede del pezzo */
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin-top:-6px}
+.seg button{height:44px;border:0;background:none;color:var(--mut);font:500 15px Inter,sans-serif;cursor:pointer;padding:0;box-shadow:inset 0 -2px 0 transparent;transition:color .15s,box-shadow .15s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--acc)}
+
+fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px}
+legend{font-weight:600;font-size:15px;margin-bottom:12px;padding:0}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}
+.full{grid-column:1/-1}
+input,select{font:15px Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid transparent;border-radius:10px;height:44px;padding:0 12px;width:100%;transition:border-color .15s,background .15s}
+select{appearance:none;padding-right:34px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a949a' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 13px center}
+input:hover,select:hover{background-color:var(--hov)}
+input:focus,select:focus{outline:none;border-color:var(--acc);background-color:var(--bg)}
+input:disabled,select:disabled{opacity:.55;background-color:var(--field)}
+label.chk{flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:10px;color:var(--ink);font-size:15px;min-height:44px;cursor:pointer;align-self:end}
+/* interruttori stile iOS */
+input[type=checkbox]{appearance:none;position:relative;flex:none;width:51px;height:31px;padding:0;margin:0;border:0;border-radius:16px;background:light-dark(#e3e6e9,#2b383c);cursor:pointer;transition:background .2s ease}
+input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px #00000026,0 1px 1px #00000029;transition:transform .2s ease}
+input[type=checkbox]:checked{background:var(--acc)}
+input[type=checkbox]:checked::before{transform:translateX(20px)}
+input[type=checkbox]:hover{background:light-dark(#d8dcdf,#33444a)}
+input[type=checkbox]:checked:hover{background:var(--acc);filter:brightness(1.08)}
+input[type=checkbox]:disabled{opacity:.45;cursor:default}
+input[type=checkbox]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input:focus-visible,select:focus-visible{outline:none}
+.msg{font-size:13px;color:var(--mut);margin:0}
+#msg:empty{display:none}
+#seed{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.seedbox{position:relative;margin-top:-8px}
+.seedbox input{padding-right:48px}
+#seedCopy{position:absolute;right:4px;top:4px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer;transition:color .15s,background .15s}
+#seedCopy:hover{color:var(--ink);background:var(--hov)}
+#seedCopy .ok{opacity:0;transition:opacity .15s}
+#seedCopy.done{color:var(--acc)}
+#seedCopy.done .ok{opacity:1}
+
+/* piede fisso con il download */
+.foot{position:sticky;bottom:0;margin:auto -24px 0;padding:14px 24px 20px;background:var(--bg);border-top:1px solid var(--line);display:grid;gap:10px}
+.dl{display:flex;align-items:center;justify-content:center;gap:10px;height:50px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font:600 16px Inter,sans-serif;cursor:pointer;transition:filter .15s}
+.dl:hover{filter:brightness(1.1)}
+.dl:disabled{opacity:.45;cursor:default;filter:none}
+.warn{color:var(--warn);font-size:14px;margin:0}
+.note{margin:0;font-size:13px;color:var(--ink);background:light-dark(#fdf4e6,#2a2316);border-radius:10px;padding:10px 12px}
+
+/* anteprima */
+main{position:relative;background:radial-gradient(120% 95% at 50% 30%,var(--s1),var(--s2));overflow:hidden}
+#view{position:absolute;inset:0}
+#view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#view canvas:active{cursor:grabbing}
+.hud{position:absolute;left:32px;right:120px;top:28px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.hud b{font:400 clamp(30px,3.8vw,50px)/1.05 "Libre Caslon Text",Georgia,serif;letter-spacing:-.01em}
+.hud span{color:var(--mut)}
+.hud .hint{font-size:13px;margin-top:6px;opacity:.85}
+.views{position:absolute;right:20px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:14px;background:var(--bg);box-shadow:0 6px 24px #0000001f,0 0 0 1px var(--line)}
+.views button{height:40px;min-width:72px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--mut);font:500 14px Inter,sans-serif;cursor:pointer}
+.views button:hover{color:var(--ink);background:var(--field)}
+.views button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.stats{position:absolute;left:32px;right:120px;bottom:24px;display:flex;flex-wrap:wrap;gap:10px 26px;pointer-events:none}
+.stats span{display:flex;flex-direction:column;font-size:13px;color:var(--mut)}
+.stats em{font:500 16px Inter,sans-serif;font-style:normal;color:var(--ink);font-variant-numeric:tabular-nums}
+header{position:relative}
+#lang{position:absolute;right:-10px;top:-2px;height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--mut);font:500 13px Inter,sans-serif;cursor:pointer}
+#lang:hover{color:var(--ink);background:var(--field)}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:760px){
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto}
+  main{grid-row:1;min-height:62vh}
+  aside{grid-row:2;border-right:0;overflow:visible;padding:24px 16px 0}
+  .foot{margin-inline:-16px;padding-inline:16px}
+  .hud{left:16px;right:16px;top:16px}.hud .hint{display:none}
+  .views{top:auto;bottom:16px;right:16px;transform:none;flex-direction:row}
+  .views button{min-width:0;padding:0 10px}
+  .stats{left:16px;right:16px;bottom:72px;gap:8px 20px}
+  .stats em{font-size:15px}
+  .stats span:nth-child(n+3){display:none}
+}
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>nut-mate</h1>
+    <button id="lang" type="button"></button>
+    <p class="sub">Bulloneria filettata pronta per la stampa 3D.</p>
+    <button id="mode" class="sw" type="button" role="switch" aria-checked="false" aria-label="Modalità avanzata"><span><i></i>Standard</span><span><i></i>Avanzata</span></button>
+    <p class="msg" id="modeHint" hidden></p>
+  </header>
+
+  <div class="seg" role="tablist" aria-label="Pezzo">
+    <button id="t-bolt" type="button" role="tab" aria-pressed="true">Vite</button>
+    <button id="t-head" type="button" role="tab" aria-pressed="false">Testa</button>
+    <button id="t-nut" type="button" role="tab" aria-pressed="false">Dado</button>
+    <button id="t-washer" type="button" role="tab" aria-pressed="false">Rondella</button>
+  </div>
+
+  <fieldset>
+    <legend id="sizeLeg">Filettatura</legend>
+    <label class="full">Sistema
+      <select id="sys">
+        <option value="metric">Metrica ISO</option>
+        <option value="unc">UNC · pollici, passo grosso</option>
+        <option value="unf">UNF · pollici, passo fine</option>
+        <option value="tr">Trapezoidale TR</option>
+      </select>
+    </label>
+    <label>Misura
+      <select id="size"></select>
+    </label>
+    <label class="adv">Diametro (mm)
+      <input id="d" type="number" min="1" max="100" step="0.1" inputmode="decimal">
+    </label>
+    <label class="adv" data-show="bolt nut">Passo
+      <select id="pitchSel"></select>
+    </label>
+    <label class="adv" data-show="bolt nut">Passo (mm)
+      <input id="P" type="number" min="0.1" max="10" step="0.05" inputmode="decimal">
+    </label>
+    <label class="adv" data-show="bolt nut">Principi
+      <input id="starts" type="number" min="1" max="8" step="1" value="1" inputmode="numeric">
+    </label>
+    <label class="adv chk" data-show="bolt nut"><input id="lh" type="checkbox"> Sinistrorsa</label>
+  </fieldset>
+
+  <fieldset data-show="bolt">
+    <legend>Gambo</legend>
+    <label><span id="lLab">Lunghezza (mm)</span>
+      <input id="L" type="number" min="1" max="500" step="1" value="30" inputmode="decimal">
+    </label>
+    <label class="adv" data-show="bolt-partial">Tratto filettato (mm)
+      <input id="b" type="number" min="1" max="500" step="1" value="22" inputmode="decimal">
+    </label>
+    <label class="chk full" data-show="bolt-partial"><input id="full" type="checkbox"> Tutta filettata</label>
+    <p class="msg full" id="headSum"></p>
+  </fieldset>
+
+  <fieldset data-show="bolt">
+    <legend>Stampa insieme a</legend>
+    <label class="chk full"><input id="kitNut" type="checkbox"> Dado</label>
+    <label class="chk full"><input id="kitWasher" type="checkbox"> Rondella</label>
+  </fieldset>
+
+  <fieldset data-show="head">
+    <legend>Testa e impronta</legend>
+    <label>Testa
+      <select id="head">
+        <option value="hex">Esagonale</option>
+        <option value="cyl">Cilindrica</option>
+        <option value="button">Bombata</option>
+        <option value="csk">Svasata piana</option>
+        <option value="set">Nessuna: grano</option>
+        <option value="rod">Nessuna: barra filettata</option>
+      </select>
+    </label>
+    <label data-show="head-cyl head-button head-csk head-set">Impronta
+      <select id="drive">
+        <option value="hex">Brugola</option>
+        <option value="torx">Torx</option>
+        <option value="cross">Croce</option>
+        <option value="slot">Taglio</option>
+        <option value="none">Nessuna</option>
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset class="adv" data-show="head-hex head-cyl head-button head-csk">
+    <legend>Misure testa</legend>
+    <label data-show="head-hex">Chiave (mm)
+      <input id="s" type="number" min="1" max="200" step="0.1" inputmode="decimal">
+    </label>
+    <label data-show="head-cyl head-button head-csk">Diametro testa (mm)
+      <input id="dk" type="number" min="1" max="200" step="0.1" inputmode="decimal">
+    </label>
+    <label>Altezza testa (mm)
+      <input id="k" type="number" min="0.5" max="100" step="0.1" inputmode="decimal">
+    </label>
+  </fieldset>
+
+  <fieldset class="adv" data-show="drive">
+    <legend>Utensile</legend>
+    <label class="full">Misura utensile
+      <select id="tool"></select>
+    </label>
+    <label class="adv"><span id="dsLab">Chiave (mm)</span>
+      <input id="ds" type="number" min="0.2" max="100" step="0.05" inputmode="decimal">
+    </label>
+    <label class="adv" data-show="drive2"><span id="ds2Lab">Diametro interno B (mm)</span>
+      <input id="ds2" type="number" min="0.2" max="100" step="0.05" inputmode="decimal">
+    </label>
+    <label class="adv">Profondità impronta (mm)
+      <input id="dt" type="number" min="0.2" max="100" step="0.1" inputmode="decimal">
+    </label>
+  </fieldset>
+
+  <fieldset data-show="nut">
+    <legend>Esagono</legend>
+    <label class="adv">Chiave (mm)
+      <input id="ns" type="number" min="1" max="200" step="0.1" inputmode="decimal">
+    </label>
+    <label>Altezza dado (mm)
+      <input id="m" type="number" min="0.5" max="100" step="0.1" inputmode="decimal">
+    </label>
+  </fieldset>
+
+  <fieldset class="adv" data-show="washer">
+    <legend>Rondella</legend>
+    <label data-show="washer">Foro (mm)
+      <input id="w1" type="number" min="0.5" max="200" step="0.1" inputmode="decimal">
+    </label>
+    <label data-show="washer">Diametro esterno (mm)
+      <input id="w2" type="number" min="1" max="300" step="0.1" inputmode="decimal">
+    </label>
+    <label data-show="washer">Spessore (mm)
+      <input id="wh" type="number" min="0.1" max="50" step="0.1" inputmode="decimal">
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Stampa 3D</legend>
+    <label class="full">Profilo
+      <select id="prof">
+        <option value="fdm2">FDM · ugello 0,2 mm</option>
+        <option value="fdm4" selected>FDM · ugello 0,4 mm</option>
+        <option value="fdm6">FDM · ugello 0,6 mm</option>
+        <option value="fdm8">FDM · ugello 0,8 mm</option>
+        <option value="resin">Resina (SLA / MSLA)</option>
+        <option value="none">Nessuno: misure nominali</option>
+        <option value="custom">Personalizzato</option>
+      </select>
+    </label>
+    <label class="adv">Gioco filetto (mm)
+      <input id="g" type="number" min="0" max="2" step="0.05" inputmode="decimal">
+    </label>
+    <p class="msg full" id="profHint"></p>
+  </fieldset>
+
+  <fieldset class="adv" data-show="bolt head nut">
+    <label class="full">Qualità mesh
+      <select id="q">
+        <option value="48">Standard: 48 segmenti</option>
+        <option value="96">Alta: 96 segmenti</option>
+      </select>
+    </label>
+  </fieldset>
+  <fieldset>
+    <legend>Importa / esporta</legend>
+    <label class="full" for="seed">Seed della configurazione</label>
+    <div class="full seedbox">
+      <input id="seed" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="seedMsg">
+      <button id="seedCopy" type="button" aria-label="Copia il seed" title="Copia il seed"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="4" y="3" width="10" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 3.2V2.6c0-.6.4-1 1-1h3c.6 0 1 .4 1 1v.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="ok" d="M6.3 9.6l1.9 1.9 3.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <p class="msg full" id="seedMsg">Ogni impostazione ha il suo codice. Copialo con l'icona per condividerlo, oppure incolla qui un seed ricevuto: si carica da solo.</p>
+  </fieldset>
+
+  <div class="foot">
+    <p class="warn" id="warn" hidden></p>
+    <p class="note" id="note" hidden></p>
+    <button class="dl" id="dl" type="button"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v10m-4.5-4.5L9 12l4.5-4.5M3 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Scarica STL</button>
+    <p class="msg" id="msg" aria-live="polite"></p>
+  </div>
+</aside>
+
+<main>
+  <div id="view"></div>
+  <div id="load">Caricamento dell'anteprima 3D…</div>
+  <div class="views" id="views" role="group" aria-label="Vista">
+    <button type="button" data-v="iso" aria-pressed="true">3D</button>
+    <button type="button" data-v="front" aria-pressed="false">Fronte</button>
+    <button type="button" data-v="side" aria-pressed="false">Lato</button>
+    <button type="button" data-v="top" aria-pressed="false">Sopra</button>
+    <button type="button" data-v="bottom" aria-pressed="false">Sotto</button>
+  </div>
+  <div class="hud"><b id="name"></b><span id="desc"></span><span class="hint">Trascina per ruotare · tasto destro per spostare · rotella per lo zoom</span></div>
+  <div class="stats" id="stats"></div>
+</main>
+
+<script src="i18n.js"></script>
+<script src="gen.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/RoomEnvironment.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const S = { type: 'bolt', geo: null, file: '' };
+
+  // --- lingua: italiano nel codice, inglese in i18n.js ---
+  const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+  let lang = [new URLSearchParams(location.search).get('lang'), store('nut-mate-lang')].find(x => x === 'it' || x === 'en')
+    || (/^it/i.test(navigator.language) ? 'it' : 'en');
+  // traduce un testo e inserisce i valori al posto di {0}, {1}…
+  const t = (it, ...v) => ((lang === 'en' && window.I18N_EN[it]) || it.split('|')[0]).replace(/\{(\d)\}/g, (_, i) => v[i]);
+  // testi scritti nella pagina, ricordati in italiano per poter tornare indietro
+  const FIXED = [];
+  for (const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); w.nextNode();) {
+    const n = w.currentNode, it = n.nodeValue.trim();
+    if (it && !n.parentElement.closest('script, style')) FIXED.push([it, x => { n.nodeValue = n.nodeValue.replace(/\S[^]*\S|\S/, () => x); }]);
+  }
+  for (const el of document.querySelectorAll('[aria-label], [title]'))
+    for (const a of ['aria-label', 'title']) if (el.hasAttribute(a)) FIXED.push([el.getAttribute(a), x => el.setAttribute(a, x)]);
+  function fixedTexts() {
+    for (const [it, put] of FIXED) put(t(it));
+    document.documentElement.lang = lang;
+    document.title = t('nut-mate · Generatore di viti e dadi');
+    $('lang').textContent = lang === 'it' ? 'English' : 'Italiano';
+    $('lang').lang = lang === 'it' ? 'en' : 'it';
+  }
+  fixedTexts();
+  $('lang').addEventListener('click', () => {
+    const pitch = $('pitchSel').value;
+    lang = lang === 'it' ? 'en' : 'it';
+    store('nut-mate-lang', lang);
+    fixedTexts();
+    fillSizes(); fillPitch(); $('pitchSel').value = pitch; fillTools($('tool').value);
+    modeUI(S.adv);
+    seedMsg(t(SEED_HELP));
+    regen();
+  });
+  const num = id => parseFloat($(id).value);
+  const fmt = v => (Math.round(v * 100) / 100).toString().replace('.', lang === 'it' ? ',' : '.');
+  const set = (id, v) => { if (v !== undefined && !Number.isNaN(v)) $(id).value = v; };
+
+  const HEADS = {
+    hex: ['testa esagonale', 'ISO 4014', 'esagonale'],
+    cyl: ['testa cilindrica', 'ISO 4762', 'cilindrica'],
+    button: ['testa bombata', 'ISO 7380', 'bombata'],
+    csk: ['testa svasata piana', 'ISO 10642', 'svasata'],
+    set: ['grano', 'ISO 4026', 'grano'],
+    rod: ['barra filettata', 'DIN 976', 'barra']
+  };
+  // [etichetta quota 1, etichetta quota 2, testo dell'utensile]
+  const DRIVES = {
+    hex: ['Chiave (mm)|brugola', '', x => x.id.includes('"') ? t('Brugola {0} ({1} mm)', x.id, fmt(x.ds)) : t('Brugola {0} mm', fmt(x.ds))],
+    torx: ['Diametro esterno A (mm)', 'Diametro interno B (mm)', x => `${x.id} · A ${fmt(x.ds)} · B ${fmt(x.ds2)}`],
+    cross: ['Apertura (mm)', 'Larghezza braccio (mm)', x => t('{0} · apertura {1}', x.id, fmt(x.ds))],
+    slot: ['Larghezza (mm)', 'Lunghezza (mm)', x => t('Lama {0} mm', fmt(x.ds))],
+    none: ['', '', () => '']
+  };
+  const toolName = p => {
+    if (p.tool === 'custom') return { hex: t('brugola {0}', fmt(p.ds)), torx: 'Torx', cross: t('croce'), slot: t('taglio {0}', fmt(p.ds)) }[p.drive];
+    return { hex: t('brugola {0}', p.tool), torx: `Torx ${p.tool}`, cross: t('croce {0}', p.tool), slot: t('taglio {0}', fmt(+p.tool)) }[p.drive];
+  };
+
+  // --- tabella ISO e compilazione automatica ---
+  // --- sistema di filettatura e misure ---
+  const SYS = () => Gen.SYS[$('sys').value];
+  const DEF_SIZE = { metric: 'M8', unc: '1/4"', unf: '1/4"', tr: 'TR8' };
+  function rowNow() {
+    const v = $('size').value, r = SYS().rows.find(x => x.name === v);
+    return r || { ...Gen.defaults(num('d') || 8), fine: [], starts: 1 };
+  }
+  function fillSizes() {
+    const v = $('size').value, rows = SYS().rows;
+    const q = x => x.replace(/"/g, '&quot;');
+    $('size').innerHTML = rows.map(x => `<option value="${q(x.name)}">${q(x.name)}</option>`).join('') + (S.adv ? `<option value="custom">${t('Personalizzata')}</option>` : '');
+    $('size').value = rows.some(x => x.name === v) || (v === 'custom' && S.adv) ? v : DEF_SIZE[$('sys').value];
+  }
+  try { S.adv = localStorage.getItem('nut-mate-mode') === 'avanzata'; } catch { S.adv = false; }
+  fillSizes();
+  $('size').value = 'M8';
+
+  function fillPitch() {
+    const sy = $('sys').value, r = SYS().rows.find(x => x.name === $('size').value);
+    let opts = [];
+    if (r && sy === 'metric') opts = [[r.P, t('Grosso {0}', fmt(r.P))], ...r.fine.map(p => [p, t('Fine {0}', fmt(p))])];
+    if (r && (sy === 'unc' || sy === 'unf')) opts = [[r.P, `${r.tpi} TPI (${fmt(r.P)} mm)`]];
+    if (r && sy === 'tr') opts = [[r.P, `P ${fmt(r.P)}${r.starts > 1 ? ' · ' + t('{0} principi', r.starts) : ''}`], ...r.fine.map(p => [p, `P ${fmt(p)}`])];
+    $('pitchSel').innerHTML = opts.map(([p, x]) => `<option value="${p}">${x}</option>`).join('') + `<option value="custom">${t('Personalizzato')}</option>`;
+  }
+  function fillTools(sel) {
+    const dr = $('drive').value, list = Gen.TOOLS[dr] || [];
+    const q = t => String(t).replace(/"/g, '&quot;');
+    $('tool').innerHTML = list.map(x => `<option value="${q(x.id)}">${q(DRIVES[dr][2](x))}</option>`).join('') + `<option value="custom">${t('Personalizzata')}</option>`;
+    $('tool').value = sel || 'custom';
+  }
+  function fillDrive() {
+    const h = Gen.headDefaults(rowNow(), $('head').value, $('drive').value, num('g') || 0, SYS().form);
+    fillTools(h.tool); set('ds', h.ds); set('ds2', h.ds2); set('dt', h.dt);
+  }
+  function fillHead() {
+    const h = Gen.headDefaults(rowNow(), $('head').value, $('drive').value, 0, SYS().form);
+    set('s', h.s); set('k', h.k); set('dk', h.dk);
+    fillDrive();
+  }
+  function applyTool() {
+    const dr = $('drive').value, x = (Gen.TOOLS[dr] || []).find(t => t.id === $('tool').value);
+    if (!x) return;
+    $('ds').value = x.ds;
+    $('ds2').value = dr === 'slot' ? Gen.slotLen(Gen.driveR($('head').value, num('dk'), num('k'), num('dt')) - (num('g') || 0) / 2, x.ds) : x.ds2;
+  }
+  function fillAll() {
+    const t = rowNow();
+    set('P', t.P); set('starts', t.starts || 1); set('ns', t.s); set('m', t.m); set('w1', t.w1); set('w2', t.w2); set('wh', t.wh);
+    fillHead();
+  }
+  function applySize() {
+    const v = $('size').value, custom = v === 'custom';
+    $('d').disabled = !custom;
+    if (!custom) $('d').value = SYS().rows.find(x => x.name === v).d;
+    else if (!(num('d') > 0)) $('d').value = 8;
+    fillPitch();
+    $('pitchSel').value = custom ? 'custom' : String(rowNow().P);
+    $('P').disabled = !custom;
+    fillAll();
+  }
+
+  // la scheda Testa modifica la stessa vite della scheda Vite
+  const part = () => S.type === 'head' ? 'bolt' : S.type;
+  function vis() {
+    const type = S.type, head = $('head').value, drive = $('drive').value;
+    const on = new Set([type]), headless = head === 'rod' || head === 'set', hasDrive = head !== 'hex' && head !== 'rod' && drive !== 'none';
+    if (type === 'head') {
+      on.add('head-' + head);
+      if (hasDrive) on.add('drive');
+      if (hasDrive && drive !== 'hex') on.add('drive2');
+    }
+    if (type === 'bolt' && !headless) on.add('bolt-partial');
+    for (const el of document.querySelectorAll('[data-show], .adv'))
+      el.hidden = (el.dataset.show && !el.dataset.show.split(' ').some(x => on.has(x))) || (!S.adv && el.classList.contains('adv'));
+    const pc = $('prof').querySelector('option[value=custom]');
+    pc.hidden = !S.adv && $('prof').value !== 'custom';
+    const g = num('g') || 0;
+    $('profHint').textContent = g > 0
+      ? t('Gioco {0} mm: filetto della vite −{1} mm sul raggio, foro del dado, impronta e rondella +{1} mm.', fmt(g), fmt(g / 2))
+      : t('Misure nominali senza gioco: adatte al CAD o a pezzi da lavorare.');
+    const nz = PROFILES[$('prof').value]?.w ?? (g >= 0.2 ? 0.4 : 0);
+    if (nz && (S.type === 'nut' || $('kitNut').checked))
+      $('profHint').textContent += ' ' + t('Dado ottimizzato per ugello da {0} mm: smusso inferiore a 45°, ingresso del foro allargato contro il piede d\'elefante, creste del filetto adattate all\'ugello.', fmt(nz));
+    const co = $('tool').querySelector('option[value=custom]');
+    if (co) co.hidden = !S.adv && $('tool').value !== 'custom';
+    $('lLab').textContent = t(head === 'csk' ? 'Lunghezza totale (mm)' : 'Lunghezza (mm)');
+    $('dsLab').textContent = t(DRIVES[drive][0]);
+    $('ds2Lab').textContent = t(DRIVES[drive][1]);
+    $('sizeLeg').textContent = t(type === 'head' ? 'Misura vite' : type === 'washer' ? 'Misura' : 'Filettatura');
+    const dr = !hasDrive ? '' : ' · ' + toolName({ drive, tool: $('tool').value, ds: num('ds') });
+    $('headSum').textContent = headless
+      ? t('{0}: filettato per tutta la lunghezza. Lo cambi nella scheda Testa.', head === 'rod' ? t('Barra filettata') : t('Grano') + dr)
+      : t('Testa {0}: la modifichi nella scheda Testa.', t(HEADS[head][2]) + dr);
+  }
+
+  $('sys').addEventListener('change', () => { fillSizes(); applySize(); regen(true); });
+  $('size').addEventListener('change', () => { applySize(); regen(true); });
+  $('lh').addEventListener('change', () => regen());
+  $('d').addEventListener('change', () => { fillAll(); regen(true); });
+  $('pitchSel').addEventListener('change', () => {
+    const v = $('pitchSel').value;
+    $('P').disabled = v !== 'custom';
+    if (v !== 'custom') $('P').value = v;
+    regen();
+  });
+  $('head').addEventListener('change', () => { fillHead(); vis(); regen(true); });
+  $('drive').addEventListener('change', () => { fillDrive(); vis(); regen(); });
+  $('tool').addEventListener('change', () => { applyTool(); vis(); regen(); });
+  for (const id of ['ds', 'ds2']) $(id).addEventListener('input', () => { $('tool').value = 'custom'; });
+  // --- profili di stampa: gioco del filetto e qualità ---
+  const PROFILES = {
+    fdm2: { g: 0.2, q: 96, w: 0.2, minP: 0.4 }, fdm4: { g: 0.3, q: 48, w: 0.4, minP: 0.7 }, fdm6: { g: 0.4, q: 48, w: 0.6, minP: 1 },
+    fdm8: { g: 0.5, q: 48, w: 0.8, minP: 1.5 }, resin: { g: 0.1, q: 96, w: 0, minP: 0.35 }, none: { g: 0, q: 48, w: 0, minP: 0 }
+  };
+  function applyProfile() {
+    const pr = PROFILES[$('prof').value];
+    if (!pr) return;
+    $('g').value = pr.g; $('q').value = String(pr.q);
+  }
+  // in Standard l'impronta segue la norma e si adatta al gioco
+  $('prof').addEventListener('change', () => { applyProfile(); if (!S.adv) fillDrive(); vis(); regen(); });
+  $('g').addEventListener('input', () => { $('prof').value = 'custom'; vis(); });
+  for (const id of ['kitNut', 'kitWasher']) $(id).addEventListener('change', () => regen(true));
+  $('full').addEventListener('change', () => { $('b').disabled = $('full').checked; regen(); });
+  for (const id of ['P', 'L', 'b', 's', 'ns', 'k', 'm', 'dk', 'ds', 'ds2', 'dt', 'w1', 'w2', 'wh', 'q', 'g', 'starts']) $(id).addEventListener('input', () => regen());
+
+  const TABS = ['bolt', 'head', 'nut', 'washer'];
+  function setType(t) {
+    const before = part();
+    S.type = t;
+    for (const x of TABS) $('t-' + x).setAttribute('aria-pressed', t === x);
+    vis();
+    regen(part() !== before);
+  }
+  for (const x of TABS) $('t-' + x).addEventListener('click', () => setType(x));
+
+  // --- parametri e controlli ---
+  function params() {
+    const p = {
+      d: num('d'), P: num('P'), s: num('s'), N: +$('q').value, L: num('L'), k: num('k'), m: num('m'),
+      dk: num('dk'), ds: num('ds'), ds2: num('ds2'), dt: num('dt'), tool: $('tool').value, w1: num('w1'), w2: num('w2'), wh: num('wh'),
+      head: $('head').value, drive: $('drive').value, part: part(),
+      sys: $('sys').value, form: SYS().form, starts: Math.max(1, Math.round(num('starts') || 1)), lh: $('lh').checked, row: rowNow()
+    };
+    p.headless = p.head === 'rod' || p.head === 'set';
+    if (p.head === 'rod') p.drive = 'none';
+    p.ns = num('ns');
+    if (p.part === 'nut') p.s = p.ns;
+    p.g = Math.max(0, num('g') || 0);
+    p.nozzle = PROFILES[$('prof').value]?.w ?? (p.g >= 0.2 ? 0.4 : 0); // ugello FDM: ottimizza il dado per la stampa
+    p.kitNut = p.part === 'bolt' && $('kitNut').checked;
+    p.kitWasher = p.part === 'bolt' && $('kitWasher').checked;
+    p.b = $('full').checked ? p.L : Math.min(num('b'), p.L);
+    const e = [];
+    if (!(p.d > 0)) e.push('Diametro non valido.');
+    if (p.part === 'washer') {
+      if (!(p.w1 >= p.d)) e.push('Il foro deve essere almeno quanto il diametro.');
+      if (!(p.w2 > p.w1 + 0.6)) e.push('Il diametro esterno deve superare il foro.');
+      if (!(p.wh > 0)) e.push('Spessore non valido.');
+    } else {
+      if (!(p.P > 0) || p.P > p.d / 2) e.push('Il passo deve essere maggiore di 0 e al massimo metà del diametro.');
+      if (p.part === 'nut' || p.head === 'hex') if (!(p.s > p.d * 1.1)) e.push('La chiave deve essere più grande del diametro (almeno 1,1 × d).');
+      if (p.part === 'bolt') {
+        if (!(p.L >= p.P * 2)) e.push('La lunghezza deve essere almeno due passi.');
+        if (!(p.b > 0)) e.push('Tratto filettato non valido.');
+        if (!p.headless && !(p.k > 0)) e.push('Altezza testa non valida.');
+        else e.push(...Gen.checkHead(p));
+      } else if (!(p.m >= p.P)) e.push("L'altezza del dado deve essere almeno un passo.");
+      if (p.kitNut && !(num('ns') > p.d * 1.1 && p.m >= p.P)) e.push('Controlla chiave e altezza del dado nella scheda Dado.');
+      if (p.kitWasher && !(p.w1 >= p.d && p.w2 > p.w1 + 0.6 && p.wh > 0)) e.push('Controlla le misure della rondella nella scheda Rondella.');
+    }
+    // avvisi per la stampa (non bloccano il download)
+    const minP = PROFILES[$('prof').value]?.minP ?? (p.g >= 0.2 ? 0.7 : 0);
+    const grip = (p.form === 'tr' ? 0.5 : 0.5413) * p.P - p.g - (p.part === 'nut' || p.kitNut ? Gen.nutTrunc(p) : 0); // profondità di presa rimasta tra vite e dado
+    const notes = [];
+    if (p.part !== 'washer' && p.P < minP)
+      notes.push(t('Passo {0} mm: con questo profilo il filetto potrebbe non venire definito. Prova un passo più grosso, un ugello più fine o la resina.', fmt(p.P)));
+    if (p.part !== 'washer' && p.g > 0 && grip < 0.25 * p.P)
+      notes.push(grip <= 0
+        ? t('Con gioco {0} mm il filetto di questa misura non fa presa: usa la resina o riduci il gioco in Avanzata.', fmt(p.g))
+        : t('Con gioco {0} mm il filetto fa poca presa ({1} mm): va bene per prove, non per serraggi.', fmt(p.g), fmt(grip)));
+    p.note = notes.join(' ');
+    p.errs = e;
+    return p;
+  }
+
+  // --- scena 3D ---
+  let scene, cam, ren, mesh, shadow, drag = null;
+  const three = typeof THREE !== 'undefined';
+  if (three) {
+    const box = $('view');
+    ren = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+    ren.outputEncoding = THREE.sRGBEncoding;
+    ren.toneMapping = THREE.ACESFilmicToneMapping;
+    ren.toneMappingExposure = 0.95;
+    box.appendChild(ren.domElement);
+    scene = new THREE.Scene();
+    cam = new THREE.PerspectiveCamera(32, 1, 0.1, 5000);
+    scene.add(cam);
+    // riflessi metallici da uno studio fotografico virtuale, più una luce che segue la camera
+    if (THREE.RoomEnvironment) {
+      const pm = new THREE.PMREMGenerator(ren);
+      scene.environment = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+    } else scene.add(new THREE.HemisphereLight(0xffffff, 0x445055, 1));
+    const key = new THREE.DirectionalLight(0xffffff, 0.6); key.position.set(2, 3, 2); cam.add(key);
+    // ombra morbida a terra (visibile solo dall'alto)
+    const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+    const sx = sc.getContext('2d'), gr = sx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(0,0,0,0.32)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    sx.fillStyle = gr; sx.fillRect(0, 0, 128, 128);
+    shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, toneMapped: false }));
+    shadow.rotation.x = -Math.PI / 2;
+    scene.add(shadow);
+    const fit = () => { const w = box.clientWidth, h = box.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(fit); ro.observe(box); fit();
+    requestAnimationFrame(function loop(now) {
+      requestAnimationFrame(loop);
+      if (V.anim) stepView(now);
+      else if (!drag && Math.abs(V.vx) + Math.abs(V.vy) > 2e-4) { V.vx *= 0.9; V.vy *= 0.9; rotateBy(V.vx, V.vy); }
+      ren.render(scene, cam);
+    });
+    initControls(ren.domElement);
+    $('load').remove();
+  } else {
+    $('load').textContent = t('Anteprima 3D non disponibile: puoi comunque scaricare l\'STL.');
+  }
+
+  // normali morbide sulle superfici curve, spigoli netti dove le facce piegano più di 40°
+  let MAT = null;
+  function creased(g) {
+    const P = g.pos, I = g.idx, nf = I.length / 3, nv = P.length / 3, cosT = Math.cos(40 * Math.PI / 180);
+    const fn = new Float32Array(nf * 3), fu = new Float32Array(nf * 3);
+    for (let f = 0; f < nf; f++) {
+      const a = I[3 * f] * 3, b = I[3 * f + 1] * 3, c = I[3 * f + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
+      fn[3 * f] = x; fn[3 * f + 1] = y; fn[3 * f + 2] = z;
+      fu[3 * f] = x / l; fu[3 * f + 1] = y / l; fu[3 * f + 2] = z / l;
+    }
+    const start = new Uint32Array(nv + 1), adj = new Uint32Array(I.length);
+    for (let k = 0; k < I.length; k++) start[I[k] + 1]++;
+    for (let v = 0; v < nv; v++) start[v + 1] += start[v];
+    const cur = start.slice(0, nv);
+    for (let k = 0; k < I.length; k++) adj[cur[I[k]]++] = (k / 3) | 0;
+    const pos = new Float32Array(I.length * 3), nor = new Float32Array(I.length * 3);
+    for (let k = 0; k < I.length; k++) {
+      const f = (k / 3) | 0, v = I[k];
+      let x = 0, y = 0, z = 0;
+      for (let j = start[v]; j < start[v + 1]; j++) {
+        const h = adj[j];
+        if (fu[3 * h] * fu[3 * f] + fu[3 * h + 1] * fu[3 * f + 1] + fu[3 * h + 2] * fu[3 * f + 2] >= cosT) { x += fn[3 * h]; y += fn[3 * h + 1]; z += fn[3 * h + 2]; }
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      nor[3 * k] = x / l; nor[3 * k + 1] = y / l; nor[3 * k + 2] = z / l;
+      pos[3 * k] = P[3 * v]; pos[3 * k + 1] = P[3 * v + 1]; pos[3 * k + 2] = P[3 * v + 2];
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    return geo;
+  }
+  function show(g, refit) {
+    if (!three) return;
+    if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+    const geo = creased(g);
+    mesh = new THREE.Mesh(geo, MAT || (MAT = new THREE.MeshStandardMaterial({ color: 0xa9b1b8, metalness: 1, roughness: 0.32, envMapIntensity: 0.75 })));
+    mesh.rotation.x = -Math.PI / 2; // Z dell'STL → alto nella vista
+    scene.add(mesh);
+    geo.computeBoundingBox();
+    const size = new THREE.Vector3(); geo.boundingBox.getSize(size);
+    const r = Math.max(size.x, size.y, size.z), ctr = new THREE.Vector3(); geo.boundingBox.getCenter(ctr);
+    shadow.scale.set(size.x * 1.5 + r * 0.25, size.y * 1.5 + r * 0.25, 1);
+    shadow.position.set(ctr.x, 0.001 * r, -ctr.y);
+    if (refit) {
+      V.home.set(ctr.x, size.z / 2, -ctr.y);
+      V.dist = Math.max(r, size.z) * 3.3;
+      cam.near = V.dist / 100; cam.far = V.dist * 20; cam.updateProjectionMatrix();
+      setView(V.name === 'free' ? 'iso' : V.name, true);
+    }
+  }
+
+  // --- telecamera libera: ruota in ogni direzione, anche sopra e sotto il pezzo, senza blocchi ai poli ---
+  const V = three ? { target: new THREE.Vector3(), home: new THREE.Vector3(), dist: 50, vx: 0, vy: 0, anim: null, name: 'iso' } : null;
+  const VIEWS = { // direzione da cui guarda la camera e verso dell'alto sullo schermo (Y = alto del pezzo)
+    iso: [[0.62, 0.38, 0.7], [0, 1, 0]], front: [[0, 0, 1], [0, 1, 0]], side: [[1, 0, 0], [0, 1, 0]],
+    top: [[0, 1, 0], [0, 0, -1]], bottom: [[0, -1, 0], [0, 0, 1]]
+  };
+  function place(q, target, dist) {
+    cam.quaternion.copy(q);
+    V.target.copy(target);
+    cam.position.set(0, 0, dist).applyQuaternion(q).add(target);
+  }
+  function markView(name) {
+    V.name = name;
+    for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === name);
+  }
+  function setView(name, instant) {
+    const [d, u] = VIEWS[name], eye = new THREE.Vector3(...d).normalize().multiplyScalar(V.dist).add(V.home);
+    const q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, V.home, new THREE.Vector3(...u)));
+    V.vx = V.vy = 0;
+    markView(name);
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { V.anim = null; place(q1, V.home, V.dist); return; }
+    V.anim = { t0: performance.now(), q0: cam.quaternion.clone(), q1, a0: V.target.clone(), d0: cam.position.distanceTo(V.target) };
+  }
+  function stepView(now) {
+    const A = V.anim, k = Math.min(1, (now - A.t0) / 450), e = 1 - Math.pow(1 - k, 3);
+    place(A.q0.clone().slerp(A.q1, e), A.a0.clone().lerp(V.home, e), A.d0 + (V.dist - A.d0) * e);
+    if (k >= 1) V.anim = null;
+  }
+  // rotazione attorno agli assi dello schermo: trascinando in verticale si passa sopra e sotto il pezzo
+  function rotateBy(dx, dy) {
+    const off = cam.position.clone().sub(V.target);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+    const q = new THREE.Quaternion().setFromAxisAngle(up, -dx).multiply(new THREE.Quaternion().setFromAxisAngle(right, -dy));
+    cam.quaternion.premultiply(q).normalize();
+    cam.position.copy(V.target).add(off.applyQuaternion(q));
+  }
+  function panBy(dx, dy) {
+    const k = 2 * cam.position.distanceTo(V.target) * Math.tan(cam.fov * Math.PI / 360) / ren.domElement.clientHeight;
+    const mv = new THREE.Vector3(-dx * k, dy * k, 0).applyQuaternion(cam.quaternion);
+    V.target.add(mv); cam.position.add(mv);
+  }
+  function zoomBy(f) {
+    const off = cam.position.clone().sub(V.target), d = Math.min(V.dist * 8, Math.max(V.dist * 0.05, off.length() * f));
+    cam.position.copy(V.target).add(off.setLength(d));
+  }
+  function initControls(el) {
+    const pts = new Map();
+    let lastT = 0, mid = null, span = 0;
+    const center = () => { const a = [...pts.values()]; return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, s: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) }; };
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => {
+      el.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      V.anim = null; V.vx = V.vy = 0;
+      if (pts.size === 2) { drag = 'two'; const c = center(); mid = c; span = c.s; }
+      else drag = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'rot';
+    });
+    el.addEventListener('pointermove', e => {
+      const p = pts.get(e.pointerId);
+      if (!p || !drag) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (!dx && !dy) return;
+      if (V.name !== 'free') markView('free');
+      if (drag === 'rot') { V.vx = dx * 0.008; V.vy = dy * 0.008; lastT = performance.now(); rotateBy(V.vx, V.vy); }
+      else if (drag === 'pan') panBy(dx, dy);
+      else if (pts.size === 2) {
+        const c = center();
+        panBy(c.x - mid.x, c.y - mid.y);
+        if (span > 0 && c.s > 0) zoomBy(span / c.s);
+        mid = c; span = c.s;
+      }
+    });
+    const end = e => {
+      pts.delete(e.pointerId);
+      if (performance.now() - lastT > 80 || drag !== 'rot') V.vx = V.vy = 0; // inerzia solo se il dito si muoveva ancora
+      drag = pts.size ? 'rot' : null;
+      if (drag) V.vx = V.vy = 0;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('wheel', e => { e.preventDefault(); V.anim = null; zoomBy(Math.exp(e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+    el.addEventListener('dblclick', () => setView('iso'));
+    $('views').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) setView(v); });
+  }
+  if (!three) $('views').hidden = true;
+
+  // --- rigenerazione ---
+  let timer = 0, refitNext = false;
+  function regen(refit) {
+    refitNext = refitNext || !!refit;
+    clearTimeout(timer);
+    timer = setTimeout(run, 120);
+  }
+  // ISO 4014: lunghezza filettata b = 2d+6 (L ≤ 125), 2d+12 (L ≤ 200), 2d+25 oltre
+  function autoB() {
+    const d = num('d'), L = num('L');
+    const b = L <= 125 ? 2 * d + 6 : L <= 200 ? 2 * d + 12 : 2 * d + 25;
+    $('b').value = Math.min(L, b);
+  }
+  // geometria del pezzo (con eventuale kit di dado e rondella affiancati)
+  function buildGeo(p) {
+    let g = p.part === 'bolt' ? Gen.bolt(p) : p.part === 'nut' ? Gen.nut(p) : Gen.washer(p);
+    let kit = '';
+    if (p.part === 'bolt' && (p.kitNut || p.kitWasher)) { // pezzi affiancati sul piano, 4 mm di distanza
+      const parts = [{ g, dx: 0 }];
+      let x = p.head === 'hex' ? p.s / Math.sqrt(3) : p.headless ? p.d / 2 : p.dk / 2;
+      if (p.kitNut) { const rn = p.ns / Math.sqrt(3); x += 4 + rn; parts.push({ g: Gen.nut({ ...p, s: p.ns }), dx: x }); x += rn; kit += t(' + dado'); }
+      if (p.kitWasher) { const rw = p.w2 / 2; x += 4 + rw; parts.push({ g: Gen.washer(p), dx: x }); kit += t(' + rondella'); }
+      g = Gen.merge(parts);
+    }
+    return { g, kit };
+  }
+  // nome del filetto: M8, M8 × 1, 1/4"-20 UNC, TR8×8 (P2), con LH se sinistrorso
+  function threadName(p) {
+    const r = SYS().rows.find(x => x.name === $('size').value && x.d === p.d) || p.row, std = r && r.d === p.d && r.P === p.P;
+    let n;
+    if (p.sys === 'tr') n = `TR${fmt(p.d)}×${fmt(p.P * p.starts)}${p.starts > 1 ? ` (P${fmt(p.P)})` : ''}`;
+    else if (p.sys !== 'metric') n = std && r.tpi ? `${r.name}-${r.tpi} ${p.sys.toUpperCase()}` : `Ø${fmt(p.d)} × ${fmt(p.P)}`;
+    else n = 'M' + fmt(p.d) + (std && Gen.ISO.some(x => x.d === p.d && x.P === p.P) ? '' : ' × ' + fmt(p.P));
+    if (p.sys !== 'tr' && p.starts > 1) n += ' ' + t('{0} princ.', p.starts);
+    return n + (p.lh ? ' LH' : '');
+  }
+  const slug = x => x.replace(/"/g, 'in').replace(/#/g, 'n').replace(/×/g, 'x').replace(/,/g, '.').replace(/[()]/g, '').replace(/[\/ ]+/g, '-');
+  // titolo, descrizione, nome del file e misure principali
+  function describe(p, kit) {
+    const thr = threadName(p), kf = p.form === 'tr' ? 0.5 : 0.5413, gs = p.g > 0 ? `_${t('gioco')}${p.g}` : '';
+    const norm = p.sys === 'metric' ? null : p.sys === 'tr' ? 'ISO 2904' : 'ASME B1.1';
+    const core = [t('Diametro di nocciolo'), fmt(p.d - 2 * kf * p.P) + ' mm'];
+    if (p.part === 'bolt') {
+      const H = HEADS[p.head], hasDr = !p.headless || p.head === 'set';
+      const dr = p.head === 'hex' || p.head === 'rod' || p.drive === 'none' ? '' : toolName(p);
+      const tot = p.headless || p.head === 'csk' ? p.L : p.k + p.L;
+      const name = p.head === 'rod' ? t('Barra {0}', `${thr} × ${fmt(p.L)}`) : p.head === 'set' ? t('Grano {0}', `${thr} × ${fmt(p.L)}`) : `${thr} × ${fmt(p.L)}`;
+      const desc = p.head === 'rod' ? `${t('Barra filettata')} · ${norm || H[1]}` : p.head === 'set' ? `${t('Grano')}${dr ? ' · ' + dr : ''} · ${norm || H[1]}`
+        : `${t('Vite {0}', t(H[0]))}${dr ? ' · ' + dr : ''} · ${norm || H[1]}`;
+      const file = `${kit ? 'kit' : t(p.head === 'rod' ? 'barra' : p.head === 'set' ? 'grano' : 'vite')}_${slug(thr)}x${p.L}${p.headless ? '' : '_' + t(H[2])}${hasDr && dr ? '_' + slug(dr.toLowerCase()) : ''}${p.kitNut ? '_' + t('dado') : ''}${p.kitWasher ? '_' + t('rondella') : ''}${gs}.stl`;
+      return { name, desc: desc + kit, file, stats: [[t('Altezza totale'), fmt(tot) + ' mm'], core, [t('Filetto'), fmt(p.headless ? p.L : Math.min(p.b, p.head === 'csk' ? p.L - p.k : p.L)) + ' mm']] };
+    }
+    if (p.part === 'nut') return {
+      name: t('Dado {0}', thr), desc: `${t('Dado esagonale')} · ${p.sys === 'metric' ? 'ISO 4032' : p.sys === 'tr' ? 'ISO 2904' : 'ASME B18.2.2'}`,
+      file: `${t('dado')}_${slug(thr)}_${t('esagonale')}${gs}.stl`,
+      stats: [[t('Altezza'), fmt(p.m) + ' mm'], [t('Su spigoli'), fmt(p.s / Math.cos(Math.PI / 6)) + ' mm'], [t('Foro minimo'), fmt(p.d - 2 * kf * p.P) + ' mm']]
+    };
+    const wn = p.sys === 'metric' ? 'M' + fmt(p.d) : (p.row && p.row.d === p.d ? p.row.name : 'Ø' + fmt(p.d));
+    return {
+      name: t('Rondella {0}', wn), desc: `${t('Rondella piana')} · ${p.sys === 'metric' || p.sys === 'tr' ? 'ISO 7089' : 'SAE'}`,
+      file: `${t('rondella')}_${slug(wn)}_${p.w1}x${p.w2}x${p.wh}${gs}.stl`,
+      stats: [[t('Foro'), fmt(p.w1) + ' mm'], [t('Esterno'), fmt(p.w2) + ' mm'], [t('Spessore'), fmt(p.wh) + ' mm']]
+    };
+  }
+  function run() {
+    if (!S.adv) autoB();
+    vis();
+    const p = params();
+    if (!S.seedDirty) $('seed').value = encodeSeed();
+    $('warn').hidden = !p.errs.length;
+    $('warn').textContent = p.errs.map(x => t(x)).join(' ');
+    $('dl').disabled = !!p.errs.length;
+    $('note').hidden = !p.note || !!p.errs.length;
+    $('note').textContent = p.note;
+    if (p.errs.length) return;
+    const { g, kit } = buildGeo(p), D = describe(p, kit);
+    S.geo = g; S.file = D.file;
+    $('name').textContent = D.name;
+    $('desc').textContent = D.desc;
+    const tri = g.idx.length / 3, kb = (84 + 50 * tri) / 1024;
+    stats(D.stats.concat([['File', kb > 1024 ? fmt(kb / 1024) + ' MB' : Math.round(kb) + ' KB']]));
+    show(g, refitNext);
+    refitNext = false;
+    $('msg').textContent = S.pending || '';
+    S.pending = '';
+  }
+  function stats(rows) {
+    const g = num('g') || 0;
+    if (g > 0) rows.splice(rows.length - 1, 0, [t('Gioco'), fmt(g) + ' mm']);
+    $('stats').innerHTML = rows.map(([a, b]) => `<span>${a} <em>${b}</em></span>`).join('');
+  }
+
+  // --- download ---
+  async function saveFile(name, blob, out) {
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      out.textContent = t('Scaricato: {0}', name);
+    } catch { out.textContent = t('Il download non è disponibile in questa vista.'); }
+  }
+  $('dl').addEventListener('click', () => {
+    if (S.geo) saveFile(S.file, new Blob([Gen.stl(S.geo, S.file)]), $('msg'));
+  });
+
+
+  function modeUI(adv) {
+    S.adv = adv;
+    try { localStorage.setItem('nut-mate-mode', adv ? 'avanzata' : 'standard'); } catch {}
+    $('mode').setAttribute('aria-checked', adv);
+    $('modeHint').textContent = adv
+      ? t('Tutte le quote sbloccate: diametro e passo liberi, misure di testa, impronta e dado.')
+      : t('Solo l\'essenziale: misura, lunghezza, tipo di testa e impronta, altezza del dado, profilo di stampa. Il resto segue le norme ISO.');
+  }
+  function setMode(adv) {
+    modeUI(adv);
+    if (!adv) { // torna ai valori ISO, così nessuna modifica nascosta resta attiva
+      if ($('size').value === 'custom') {
+        const d = num('d');
+        const rows = SYS().rows;
+        let near = rows[0];
+        for (const x of rows) if (Math.abs(x.d - d) < Math.abs(near.d - d)) near = x;
+        $('size').value = near.name;
+      }
+      $('lh').checked = false;
+      applySize();
+      if ($('prof').value === 'custom') { // profilo più vicino al gioco scelto
+        const g = num('g') || 0;
+        $('prof').value = Object.keys(PROFILES).reduce((a, k) => Math.abs(PROFILES[k].g - g) < Math.abs(PROFILES[a].g - g) ? k : a, 'fdm4');
+      }
+      applyProfile();
+    }
+    fillSizes();
+    vis();
+  }
+  $('mode').addEventListener('click', () => { setMode(!S.adv); regen(); });
+
+  // --- seed: un codice leggibile per ogni impostazione, uniti da trattini ---
+  // Sempre presenti: pezzo, misura, lunghezza, testa, impronta, profilo, modalità (es. V-M8-L30-ESA-BRU-F4-S).
+  // Poi solo ciò che è attivo o diverso dalla norma: SX, TF, KD, KR e le quote cambiate (es. hd7 = altezza dado 7 mm).
+  const CODES = {
+    tab: { bolt: 'V', head: 'T', nut: 'D', washer: 'R' },
+    head: { hex: 'ESA', cyl: 'CIL', button: 'BOM', csk: 'SVA', set: 'GRA', rod: 'BAR' },
+    drive: { hex: 'BRU', torx: 'TRX', cross: 'CRO', slot: 'TAG', none: 'NOI' },
+    prof: { fdm2: 'F2', fdm4: 'F4', fdm6: 'F6', fdm8: 'F8', resin: 'RES', none: 'NOM', custom: 'PER' },
+    mode: { 0: 'S', 1: 'A' },
+    flag: { lh: 'SX', full: 'TF', kitNut: 'KD', kitWasher: 'KR' }
+  };
+  const SYSP = { metric: 'M', unc: 'UNC', unf: 'UNF', tr: 'TR' };
+  // quote: chiave del codice → campo (il valore segue in mm, col punto decimale)
+  const QUOTE = { p: 'P', pr: 'starts', fil: 'b', ch: 's', ht: 'k', dt: 'dk', ua: 'ds', ub: 'ds2', pi: 'dt', cd: 'ns', hd: 'm', rf: 'w1', re: 'w2', rs: 'wh', gi: 'g', q: 'q' };
+  const r3 = v => Math.round(v * 1000);
+  const nstr = v => String(r3(v) / 1000);
+  const flip = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
+  const sizeCode = (sys, row) => (sys === 'unc' || sys === 'unf' ? SYSP[sys] : '') + row.name.replace(/"/g, '').replace(/×/g, 'x');
+  const toolCode = id => String(id).replace(/"/g, 'in');
+  // valori che la norma e il profilo darebbero: tutto ciò che è uguale non entra nel seed
+  function seedDefaults(sys, size, d, head, drive, prof, g, L) {
+    const S_ = Gen.SYS[sys], row = size === 'custom' ? { ...Gen.defaults(d), fine: [], starts: 1 } : S_.rows.find(x => x.name === size);
+    const hd = Gen.headDefaults(row, head, drive, 0, S_.form), dd = Gen.headDefaults(row, head, drive, g, S_.form), pr = PROFILES[prof];
+    return {
+      P: row.P, starts: row.starts || 1, s: hd.s, k: hd.k, dk: hd.dk, ds: dd.ds, ds2: dd.ds2, dt: dd.dt, tool: dd.tool || 'custom',
+      ns: row.s, m: row.m, w1: row.w1, w2: row.w2, wh: row.wh, g: pr ? pr.g : 0, q: pr ? pr.q : 48,
+      b: Math.min(L, L <= 125 ? 2 * d + 6 : L <= 200 ? 2 * d + 12 : 2 * d + 25)
+    };
+  }
+  function encodeSeed() {
+    const sys = $('sys').value, size = $('size').value, head = $('head').value, drive = $('drive').value, prof = $('prof').value, L = num('L');
+    const row = Gen.SYS[sys].rows.find(x => x.name === size);
+    const out = [CODES.tab[S.type], row ? sizeCode(sys, row) : SYSP[sys] + 'D' + nstr(num('d')), 'L' + nstr(L),
+      CODES.head[head], CODES.drive[drive], CODES.prof[prof], CODES.mode[S.adv ? 1 : 0]];
+    for (const [id, code] of Object.entries(CODES.flag)) if ($(id).checked) out.push(code);
+    const def = seedDefaults(sys, size, num('d'), head, drive, prof, num('g') || 0, L);
+    const tool = $('tool').value;
+    if (tool !== def.tool) out.push('u' + (tool === 'custom' ? 'X' : toolCode(tool)));
+    for (const [key, id] of Object.entries(QUOTE)) {
+      const v = num(id);
+      if (Number.isFinite(v) && def[id] !== undefined && r3(v) !== r3(def[id])) out.push(key + nstr(v)); // quote che il pezzo non usa restano fuori
+    }
+    return out.join('-');
+  }
+  // legge un seed; restituisce la configurazione o { err } con il codice che non va
+  function decodeSeed(str) {
+    const parts = str.replace(/\s+/g, '').split('-').filter(Boolean);
+    const T = { tab: flip(CODES.tab), head: flip(CODES.head), drive: flip(CODES.drive), prof: flip(CODES.prof) };
+    const c = { flags: 0, ov: {} };
+    let toolTok = null;
+    for (const t of parts) {
+      let m;
+      if (T.tab[t] && !c.tab) c.tab = T.tab[t];
+      else if (T.head[t]) c.head = T.head[t];
+      else if (T.drive[t]) c.drive = T.drive[t];
+      else if (T.prof[t]) c.prof = T.prof[t];
+      else if (t === 'S' || t === 'A') c.flags |= t === 'A' ? 1 : 0;
+      else if (t === 'SX') c.flags |= 2;
+      else if (t === 'TF') c.flags |= 4;
+      else if (t === 'KD') c.flags |= 8;
+      else if (t === 'KR') c.flags |= 16;
+      else if ((m = /^L(\d+(?:\.\d+)?)$/.exec(t))) c.L = +m[1];
+      else if ((m = /^(M|UNC|UNF|TR)D(\d+(?:\.\d+)?)$/.exec(t))) { c.sys = flip(SYSP)[m[1]]; c.size = 'custom'; c.ov.d = +m[2]; }
+      else if ((m = /^([a-z]+)(\d+(?:\.\d+)?)$/.exec(t)) && QUOTE[m[1]]) c.ov[QUOTE[m[1]]] = +m[2];
+      else if ((m = /^u(.+)$/.exec(t))) toolTok = m[1];
+      else {
+        const sys = ['unc', 'unf', 'tr', 'metric'].find(s => Gen.SYS[s].rows.some(r => sizeCode(s, r) === t));
+        if (!sys) return { err: t };
+        c.sys = sys; c.size = Gen.SYS[sys].rows.find(r => sizeCode(sys, r) === t).name;
+      }
+    }
+    const miss = [['tab', 'pezzo'], ['size', 'misura'], ['L', 'lunghezza'], ['head', 'testa'], ['drive', 'impronta'], ['prof', 'profilo']].filter(([k]) => c[k] === undefined).map(x => t(x[1]));
+    if (miss.length) return { miss: miss.join(', ') };
+    if (toolTok) {
+      c.tool = toolTok === 'X' ? 'custom' : (Gen.TOOLS[c.drive] || []).find(x => toolCode(x.id) === toolTok)?.id;
+      if (!c.tool) return { err: 'u' + toolTok };
+    }
+    return c;
+  }
+  function applySeed(c) {
+    const put = (id, v) => { if (v !== undefined) $(id).value = v; };
+    modeUI(!!(c.flags & 1));
+    $('head').value = c.head; $('drive').value = c.drive; $('prof').value = c.prof;
+    applyProfile();
+    const own = !PROFILES[c.prof]; // profilo personalizzato: gioco 0 e qualità 48 salvo diversa indicazione
+    put('g', c.ov.g ?? (own ? 0 : undefined));
+    put('q', c.ov.q !== undefined ? String(c.ov.q) : own ? '48' : undefined);
+    $('L').value = c.L;
+    $('sys').value = c.sys; fillSizes(); $('size').value = c.size;
+    if (c.size === 'custom') $('d').value = c.ov.d;
+    applySize();
+    if (c.tool) $('tool').value = c.tool;
+    for (const id of ['starts', 'b', 's', 'k', 'dk', 'ds', 'ds2', 'dt', 'ns', 'm', 'w1', 'w2', 'wh']) put(id, c.ov[id]);
+    if (c.ov.P !== undefined) {
+      $('P').value = c.ov.P;
+      const o = [...$('pitchSel').options].find(x => x.value !== 'custom' && Math.abs(+x.value - c.ov.P) < 1e-6);
+      $('pitchSel').value = o ? o.value : 'custom';
+    }
+    $('P').disabled = $('pitchSel').value !== 'custom';
+    $('lh').checked = !!(c.flags & 2); $('full').checked = !!(c.flags & 4);
+    $('kitNut').checked = !!(c.flags & 8); $('kitWasher').checked = !!(c.flags & 16);
+    $('b').disabled = $('full').checked;
+    fillSizes(); vis();
+    setType(c.tab);
+    regen(true);
+  }
+  const SEED_HELP = 'Ogni impostazione ha il suo codice. Copialo con l\'icona per condividerlo, oppure incolla qui un seed ricevuto: si carica da solo.';
+  const seedMsg = x => { $('seedMsg').textContent = x; };
+  $('seed').addEventListener('input', () => { S.seedDirty = true; seedMsg(t('Premi Invio per applicare il seed.')); });
+  // un seed incollato si carica subito; scritto a mano, con Invio o uscendo dalla casella
+  $('seed').addEventListener('paste', () => setTimeout(loadSeed, 0));
+  $('seed').addEventListener('change', () => { if (S.seedDirty) loadSeed(); });
+  function loadSeed() {
+    const c = decodeSeed($('seed').value.trim());
+    if (c.miss) { seedMsg(t('Seed incompleto: manca il codice di {0}.', c.miss)); return; }
+    if (c.err) { seedMsg(t('Seed non valido: non riconosco il codice «{0}».', c.err)); return; }
+    S.seedDirty = false;
+    applySeed(c);
+    seedMsg(t('Configurazione caricata.'));
+  }
+  $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadSeed(); } });
+  $('seedCopy').addEventListener('click', async () => {
+    if (S.seedDirty) { S.seedDirty = false; $('seed').value = encodeSeed(); }
+    const v = $('seed').value, b = $('seedCopy');
+    let ok = true;
+    try { await navigator.clipboard.writeText(v); }
+    catch { $('seed').select(); ok = document.execCommand('copy'); }
+    seedMsg(ok ? t('Seed copiato: incollalo a chi vuoi.') : t('Seleziona il seed e copialo a mano.'));
+    if (ok) { b.classList.add('done'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('done'), 1600); }
+  });
+
+  $('drive').value = 'hex';
+  applyProfile();
+  applySize();
+  setMode(S.adv);
+  regen(true);
+}
+</script>
+</body>
+</html>

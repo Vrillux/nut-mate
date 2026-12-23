@@ -1,0 +1,95 @@
+# nut-mate
+
+[English](README.md) · **Italiano**
+
+Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli la misura, guardi il pezzo e scarichi l'STL. Funziona nel browser, senza installare nulla.
+
+![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
+
+**[Prova la demo](https://claude.ai/artifact/C9zxcqxVgvSc3pVkE9Xq8B)**
+
+## Cosa fa
+
+- **Filetti con elica vera**: metrici ISO (M2–M30), UNC e UNF (da #4 a 1"), trapezoidali (TR8–TR40). Anche sinistrorsi e a più principi.
+- **Teste**: esagonale, cilindrica, bombata, svasata. In più grani e barre filettate.
+- **Impronte**: brugola, Torx, croce e taglio.
+- **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
+- **Kit**: vite, dado e rondella in un solo STL.
+- **Avvisi** quando il passo è troppo fine o il filetto fa poca presa.
+- **Due modalità**: Standard con l'essenziale, Avanzata per cambiare ogni misura.
+- **Italiano e inglese**, con un pulsante per cambiare lingua.
+- **Seed**: un codice leggibile che riproduce la configurazione esatta.
+
+| Filetti | Teste e impronte |
+|---|---|
+| ![Filetti metrico, UNC e trapezoidale](docs/filetti.png) | ![Sei forme di vite con le quattro impronte](docs/teste.png) |
+
+## Usarlo sul proprio computer
+
+Non c'è niente da compilare. Scarica il progetto e apri `index.html` nel browser, oppure avvia un piccolo server:
+
+```bash
+python3 -m http.server 8080
+```
+
+Poi apri <http://localhost:8080>.
+
+## Il seed
+
+Ogni impostazione ha una sigla e le sigle sono unite da trattini:
+
+```
+V-M8-L30-CIL-BRU-F4-S
+│ │  │   │   │   │  └ modalità Standard
+│ │  │   │   │   └ profilo: ugello 0,4 mm
+│ │  │   │   └ impronta: brugola
+│ │  │   └ testa cilindrica
+│ │  └ lunghezza 30 mm
+│ └ misura
+└ pezzo: vite
+```
+
+Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado alto 7 mm. Per caricare un seed basta incollarlo nella sezione "Importa / esporta". I seed sono uguali in italiano e in inglese.
+
+## Com'è fatto
+
+| File | Contenuto |
+|---|---|
+| `index.html` | interfaccia, anteprima 3D e seed |
+| `i18n.js` | testi in inglese |
+| `gen.js` | tabelle delle misure e geometria, senza dipendenze |
+| `tests/` | controlli sulle mesh e sulle traduzioni |
+| `vendor/` | three.js e caratteri, inclusi nel progetto |
+
+`gen.js` si può usare anche da solo, nel browser (`Gen`) o in Node:
+
+```js
+const Gen = require('./gen.js');
+const m8 = Gen.SYS.metric.rows.find(r => r.name === 'M8');
+const dado = Gen.nut({ ...m8, N: 96, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 });
+require('fs').writeFileSync('dado-m8.stl', Buffer.from(Gen.stl(dado, 'dado M8')));
+```
+
+I test generano i pezzi di tutte le misure, verificano che ogni mesh sia chiusa e che ogni testo sia tradotto:
+
+```bash
+npm test
+```
+
+## Limiti
+
+- I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima una vite e un dado di prova.
+- Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
+- I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.
+
+## Privacy
+
+nut-mate non raccoglie dati e non usa cookie. Tutto avviene nel browser, dove resta salvate solo la lingua e la scelta tra Standard e Avanzata.
+
+## Licenza
+
+[MIT](LICENSE). Gli STL che generi sono tuoi: puoi usarli, venderli e condividerli.
+
+## Componenti di terze parti
+
+three.js (MIT), Inter e Libre Caslon Text (SIL OFL 1.1). Dettagli in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,0 +1,11 @@
+{
+  "name": "nut-mate",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Parametric generator of 3D-printable screws, nuts, washers and threaded rods",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node tests/i18n.test.js && node tests/mesh.test.js"
+  }
+}

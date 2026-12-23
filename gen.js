@@ -1,0 +1,467 @@
+// Generatore di geometria per viti, dadi e rondelle metrici ISO.
+// Ogni pezzo è una sequenza di "anelli" (N punti a quota z, raggio variabile con l'angolo)
+// cuciti tra loro: la mesh risultante è chiusa (watertight) e pronta per la stampa.
+(function (root) {
+  const TAU = Math.PI * 2;
+  const r1 = v => Math.round(v * 10) / 10;
+
+  // Tabella ISO.
+  // P passo grosso, fine passi fini | s, k, m: vite/dado esagonali (ISO 4014, 4032)
+  // dkc, kc: testa cilindrica (ISO 4762) | key: brugola cilindrica | keyS: brugola bombata/svasata (ISO 7380, 10642)
+  // w1, w2, wh: rondella (ISO 7089) foro, esterno, spessore
+  const COLS = ['name', 'd', 'P', 'fine', 's', 'k', 'm', 'dkc', 'kc', 'key', 'keyS', 'w1', 'w2', 'wh'];
+  const ISO = [
+    ['M2', 2, 0.4, [0.25], 4, 1.4, 1.6, 3.8, 2, 1.5, 1.25, 2.2, 5, 0.3],
+    ['M2.5', 2.5, 0.45, [0.35], 5, 1.7, 2, 4.5, 2.5, 2, 1.5, 2.7, 6, 0.5],
+    ['M3', 3, 0.5, [0.35], 5.5, 2, 2.4, 5.5, 3, 2.5, 2, 3.2, 7, 0.5],
+    ['M4', 4, 0.7, [0.5], 7, 2.8, 3.2, 7, 4, 3, 2.5, 4.3, 9, 0.8],
+    ['M5', 5, 0.8, [0.5], 8, 3.5, 4.7, 8.5, 5, 4, 3, 5.3, 10, 1],
+    ['M6', 6, 1, [0.75], 10, 4, 5.2, 10, 6, 5, 4, 6.4, 12, 1.6],
+    ['M8', 8, 1.25, [1, 0.75], 13, 5.3, 6.8, 13, 8, 6, 5, 8.4, 16, 1.6],
+    ['M10', 10, 1.5, [1.25, 1], 16, 6.4, 8.4, 16, 10, 8, 6, 10.5, 20, 2],
+    ['M12', 12, 1.75, [1.5, 1.25], 18, 7.5, 10.8, 18, 12, 10, 8, 13, 24, 2.5],
+    ['M14', 14, 2, [1.5], 21, 8.8, 12.8, 21, 14, 12, 10, 15, 28, 2.5],
+    ['M16', 16, 2, [1.5], 24, 10, 14.8, 24, 16, 14, 10, 17, 30, 3],
+    ['M20', 20, 2.5, [2, 1.5], 30, 12.5, 18, 30, 20, 17, 12, 21, 37, 3],
+    ['M24', 24, 3, [2], 36, 15, 21.5, 36, 24, 19, 14, 25, 44, 4],
+    ['M30', 30, 3.5, [2], 46, 18.7, 25.6, 45, 30, 22, 17, 31, 56, 4]
+  ].map(row => Object.fromEntries(COLS.map((c, i) => [c, row[i]])));
+
+  // Valori della tabella; per un diametro fuori tabella scala la riga più vicina
+  function defaults(d) {
+    const iso = ISO.find(x => Math.abs(x.d - d) < 1e-6);
+    if (iso) return iso;
+    let near = ISO[0];
+    for (const x of ISO) if (Math.abs(x.d - d) < Math.abs(near.d - d)) near = x;
+    const f = d / near.d, o = { name: 'M' + d, d, fine: [] };
+    for (const c of COLS.slice(4)) o[c] = r1(near[c] * f);
+    o.P = Math.max(0.1, Math.round(near.P * f * 20) / 20);
+    o.w1 = r1(d + (near.w1 - near.d) * f);
+    return o;
+  }
+
+  // Pollici (ASME B1.1): nome, diametro ", TPI UNC, TPI UNF, chiave s ", testa k ", dado m ",
+  // rondella SAE foro/esterno/spessore ", brugola testa cilindrica "
+  const INCH = [
+    ['#4', 0.112, 40, 48, 0.25, 0.08, 0.094, 0.125, 0.312, 0.032, 0.09375],
+    ['#6', 0.138, 32, 40, 0.3125, 0.09, 0.109, 0.156, 0.375, 0.049, 0.109375],
+    ['#8', 0.164, 32, 36, 0.344, 0.11, 0.125, 0.188, 0.438, 0.049, 0.140625],
+    ['#10', 0.19, 24, 32, 0.375, 0.12, 0.125, 0.219, 0.5, 0.049, 0.15625],
+    ['1/4"', 0.25, 20, 28, 0.4375, 0.171875, 0.21875, 0.281, 0.625, 0.065, 0.1875],
+    ['5/16"', 0.3125, 18, 24, 0.5, 0.21875, 0.265625, 0.344, 0.688, 0.065, 0.25],
+    ['3/8"', 0.375, 16, 24, 0.5625, 0.25, 0.328125, 0.406, 0.812, 0.065, 0.3125],
+    ['7/16"', 0.4375, 14, 20, 0.625, 0.296875, 0.375, 0.469, 0.922, 0.065, 0.375],
+    ['1/2"', 0.5, 13, 20, 0.75, 0.34375, 0.4375, 0.531, 1.062, 0.095, 0.375],
+    ['5/8"', 0.625, 11, 18, 0.9375, 0.421875, 0.546875, 0.656, 1.312, 0.095, 0.5],
+    ['3/4"', 0.75, 10, 16, 1.125, 0.5, 0.640625, 0.812, 1.469, 0.134, 0.625],
+    ['7/8"', 0.875, 9, 14, 1.3125, 0.578125, 0.75, 0.938, 1.75, 0.134, 0.75],
+    ['1"', 1, 8, 12, 1.5, 0.671875, 0.859375, 1.062, 2, 0.134, 0.75]
+  ];
+  const mm = v => Math.round(v * 25.4 * 100) / 100;
+  const inchRows = col => INCH.map(([name, din, unc, unf, s, k, m, w1, w2, wh, key]) => {
+    const d = mm(din), b = defaults(d);
+    return { ...b, name, d, P: 25.4 / (col === 'unc' ? unc : unf), tpi: col === 'unc' ? unc : unf, fine: [],
+      s: mm(s), k: mm(k), m: mm(m), w1: mm(w1), w2: mm(w2), wh: mm(wh), key: mm(key), dkc: r1(1.5 * d), kc: r1(d) };
+  });
+
+  // Trapezoidale ISO 2904: diametro, passo preferito, altri passi. TR8×8 = passo 2 a 4 principi (viti delle stampanti 3D)
+  const TRS = [[8, 1.5, [2]], [10, 2, [1.5, 3]], [12, 3, [2]], [14, 3, [2, 4]], [16, 4, [2]], [18, 4, [2]], [20, 4, [2]],
+    [22, 5, [3, 8]], [24, 5, [3, 8]], [26, 5, [3, 8]], [28, 5, [3, 8]], [30, 6, [3, 10]], [32, 6, [3, 10]], [36, 6, [3, 10]], [40, 7, [3, 10]]];
+  const trRows = () => {
+    const rows = TRS.map(([d, P, fine]) => ({ ...defaults(d), name: 'TR' + d, d, P, fine, m: r1(1.5 * d), starts: 1 }));
+    rows.splice(1, 0, { ...defaults(8), name: 'TR8×8', d: 8, P: 2, fine: [], m: 12, starts: 4 });
+    return rows;
+  };
+
+  const SYS = {
+    metric: { label: 'Metrica ISO', form: 'iso', rows: ISO },
+    unc: { label: 'UNC (pollici, grosso)', form: 'iso', rows: inchRows('unc') },
+    unf: { label: 'UNF (pollici, fine)', form: 'iso', rows: inchRows('unf') },
+    tr: { label: 'Trapezoidale TR', form: 'tr', rows: trRows() }
+  };
+
+  // Profilo del filetto. ISO/UNC/UNF: 60°, cresta P/8, fondo P/4, profondità 0,5413 P.
+  // Trapezoidale: 30°, cresta e fondo 0,366 P, profondità 0,5 P.
+  // I punti d'angolo cadono su multipli del campionamento, così il filetto resta netto.
+  function thread(form, P, N, starts) {
+    const st = Math.max(1, Math.round(starts || 1)), q = N / st, rq = v => Math.max(1, Math.round(v * q)) / q;
+    const c = rq(form === 'tr' ? 0.366 : 0.125), f = rq(form === 'tr' ? 0.134 : 0.3125), r0 = 1 - c - 2 * f;
+    const fn = u => {
+      u -= Math.floor(u);
+      if (u < c) return 0;
+      if (u < c + f) return (u - c) / f;
+      if (u < c + f + r0) return 1;
+      return 1 - (u - c - f - r0) / f;
+    };
+    return { f: fn, h: (form === 'tr' ? 0.5 : 0.5413) * P, lead: P * st, st };
+  }
+  // Raggio dell'estremità smussata (punta della vite, faccia del grano)
+  function coreTip(p) {
+    const R = p.d / 2, h = (p.form === 'tr' ? 0.5 : 0.5413) * p.P;
+    return Math.max(R - h - 0.05 * p.P, R * 0.2);
+  }
+
+  // Misure della testa per tipo di testa e impronta (dk diametro, k altezza, ds misura impronta, dt profondità).
+  // row: riga della tabella (o diametro in mm), form: profilo del filetto
+  const SETKEY = { 2: 0.9, 2.5: 1.3, 3: 1.5, 4: 2, 5: 2.5, 6: 3, 8: 4, 10: 5, 12: 6, 16: 8, 20: 10, 24: 12, 30: 16 };
+  function headDefaults(row, head, drive, g = 0, form = 'iso') {
+    const t = typeof row === 'object' ? row : defaults(row), d = t.d;
+    if (head === 'hex') return { s: t.s, k: t.k };
+    if (head === 'rod') return { k: 0 };
+    let dk, k, key, dt;
+    if (head === 'set') { dk = 2 * coreTip({ d, P: t.P, form }); k = 0; key = pick(SETKEY, d); dt = r1((drive === 'slot' ? 0.3 : 0.45) * d); } // taglio: profondità ISO 4766
+    if (head === 'cyl') { dk = t.dkc; k = t.kc; key = t.key; dt = r1(0.5 * d); }
+    if (head === 'button') { dk = r1(1.75 * d); k = r1(0.55 * d); key = t.keyS; dt = r1(0.33 * d); }
+    if (head === 'csk') { dk = r1(2.24 * d); k = r1((dk - d) / 2); key = t.keyS; dt = r1(0.36 * d); }
+    if (drive === 'none') return { dk, k, ds: 0, ds2: 0, dt: 0, tool: '' };
+    // l'impronta si allarga di g/2 (nel grano anche il filetto si stringe di g/2)
+    const rb = driveR(head, dk, k, dt) - (head === 'set' ? g : g / 2), list = TOOLS[drive];
+    // misura indicata dalle norme; se non entra, la più grande che entra
+    let i;
+    if (drive === 'hex') { i = 0; list.forEach((x, j) => { if (Math.abs(x.ds - key) < Math.abs(list[i].ds - key)) i = j; }); }
+    else if (head === 'set' && drive !== 'slot') i = list.length - 1;
+    else i = Math.max(0, list.findIndex(x => x.id === pick(PREF[drive === 'torx' && head === 'cyl' ? 'torxCyl' : head === 'set' ? 'slotSet' : drive], d)));
+    const fit = x => driveShape(drive, x.ds, drive === 'slot' ? slotLen(rb, x.ds) : x.ds2, rb).rmax <= rb - 0.3;
+    while (i > 0 && !fit(list[i])) i--;
+    const best = list[i];
+    let ds = best.ds, ds2 = drive === 'slot' ? slotLen(rb, ds) : best.ds2, tool = best.id;
+    if (!fit(best)) { // testa troppo piccola anche per l'utensile più piccolo: riduce in scala
+      const f = (rb - 0.35) / driveShape(drive, ds, ds2, rb).rmax;
+      ds = Math.floor(ds * f * 100) / 100; ds2 = drive === 'slot' ? slotLen(rb, ds) : Math.floor(ds2 * f * 100) / 100; tool = 'custom';
+    }
+    return { dk, k, ds, ds2, dt, tool };
+  }
+
+  // Utensile indicato dalle norme per ogni diametro (ISO 14579/14583/14581 Torx, ISO 7045/7046 croce, ISO 1207/2009 taglio)
+  const PREF = {
+    torxCyl: { 2: 'T6', 2.5: 'T8', 3: 'T10', 4: 'T20', 5: 'T25', 6: 'T30', 8: 'T45', 10: 'T50', 12: 'T55' },
+    torx: { 2: 'T6', 2.5: 'T8', 3: 'T10', 4: 'T20', 5: 'T25', 6: 'T30', 8: 'T40', 10: 'T50', 12: 'T55' },
+    cross: { 2: 'PH0', 2.5: 'PH1', 3: 'PH1', 4: 'PH2', 5: 'PH2', 6: 'PH3', 8: 'PH4', 10: 'PH4' },
+    slot: { 2: '0.5', 2.5: '0.6', 3: '0.8', 4: '1.2', 5: '1.2', 6: '1.6', 8: '2', 10: '2.5', 12: '3' },
+    slotSet: { 2: '0.4', 3: '0.4', 4: '0.6', 5: '0.8', 6: '1', 8: '1.2', 10: '1.6', 12: '2', 16: '2.5', 20: '3' } // grano con taglio, ISO 4766
+  };
+  function pick(map, d) {
+    let best = null;
+    for (const k of Object.keys(map)) if (best === null || Math.abs(k - d) < Math.abs(best - d)) best = k;
+    return map[best];
+  }
+
+  // Misure standard degli utensili.
+  // brugola: chiave (ISO 2936) · Torx: A esterno, B interno (ISO 10664)
+  // croce Phillips (semplificata): apertura, larghezza braccio · taglio: spessore lama
+  const TOOLS = {
+    hex: [0.7, 0.9, 1.3, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 14, 17, 19, 22, 24, 27].map(v => ({ id: String(v), ds: v, ds2: 0 }))
+      .concat([['1/16"', 1.5875], ['5/64"', 1.984], ['3/32"', 2.381], ['7/64"', 2.778], ['1/8"', 3.175], ['9/64"', 3.572],
+        ['5/32"', 3.969], ['3/16"', 4.763], ['7/32"', 5.556], ['1/4"', 6.35], ['5/16"', 7.938], ['3/8"', 9.525],
+        ['1/2"', 12.7], ['5/8"', 15.875], ['3/4"', 19.05]].map(([id, ds]) => ({ id, ds, ds2: 0 })))
+      .sort((a, b) => a.ds - b.ds),
+    torx: [['T5', 1.42, 1.02], ['T6', 1.75, 1.27], ['T8', 2.4, 1.75], ['T10', 2.8, 2.05], ['T15', 3.35, 2.4],
+      ['T20', 3.95, 2.85], ['T25', 4.5, 3.25], ['T27', 5.1, 3.65], ['T30', 5.6, 4.05], ['T40', 6.75, 4.85],
+      ['T45', 7.93, 5.64], ['T50', 8.95, 6.45], ['T55', 11.35, 8.05]].map(([id, ds, ds2]) => ({ id, ds, ds2 })),
+    cross: [['PH0', 1.9, 0.6], ['PH1', 3.1, 0.9], ['PH2', 4.7, 1.3], ['PH3', 6.8, 1.8], ['PH4', 9, 2.4]]
+      .map(([id, ds, ds2]) => ({ id, ds, ds2 })),
+    slot: [0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.6, 2, 2.5, 3].map(v => ({ id: String(v), ds: v, ds2: 0 }))
+  };
+
+  // Lunghezza del taglio che arriva vicino al bordo della testa
+  function slotLen(rb, w) {
+    return Math.floor(2 * Math.sqrt(Math.max((rb - 0.3) ** 2 - (w / 2) ** 2, w * w / 4)) * 10) / 10;
+  }
+
+  // Profilo ISO metrico (60°): 0 = cresta (diametro maggiore), 1 = fondo (diametro minore).
+  function prof(u) {
+    u -= Math.floor(u);
+    if (u < 0.125) return 0;
+    if (u < 0.4375) return (u - 0.125) / 0.3125;
+    if (u < 0.6875) return 1;
+    return 1 - (u - 0.6875) / 0.3125;
+  }
+
+  // Raggio di un esagono (apotema a) all'angolo t, con uno spigolo a t = 0
+  function hexR(a, t) {
+    const s = Math.PI / 3;
+    const x = ((t % s) + s) % s - s / 2;
+    return a / Math.cos(x);
+  }
+
+  const lin = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+
+  function grid(z0, z1, dz) {
+    const out = [z0];
+    for (let i = Math.floor(z0 / dz) + 1; i * dz < z1 - 1e-9; i++) if (i * dz > z0 + 1e-9) out.push(i * dz);
+    out.push(z1);
+    return out;
+  }
+
+  // Cuce gli anelli. loop=true chiude l'ultimo anello sul primo (pezzo forato);
+  // altrimenti chiude le estremità con un ventaglio verso l'asse.
+  function build(rings, N, loop) {
+    const M = rings.length;
+    const pos = new Float32Array((M * N + (loop ? 0 : 2)) * 3);
+    let p = 0;
+    for (const g of rings) for (let j = 0; j < N; j++) {
+      const t = g.t ? g.t[j] : TAU * j / N;
+      pos[p++] = g.r[j] * Math.cos(t); pos[p++] = g.r[j] * Math.sin(t); pos[p++] = g.z;
+    }
+    const idx = [];
+    const last = loop ? M : M - 1;
+    for (let i = 0; i < last; i++) {
+      const a0 = i * N, b0 = ((i + 1) % M) * N;
+      for (let j = 0; j < N; j++) {
+        const j1 = (j + 1) % N;
+        // la diagonale (i,j)→(i+1,j+1) segue l'elica: filetto netto, senza scalini
+        const a = a0 + j, b = a0 + j1, c = b0 + j1, d = b0 + j;
+        idx.push(a, b, c, a, c, d);
+      }
+    }
+    if (!loop) {
+      const c0 = M * N, c1 = c0 + 1, o = (M - 1) * N;
+      pos[p++] = 0; pos[p++] = 0; pos[p++] = rings[0].z;
+      pos[p++] = 0; pos[p++] = 0; pos[p++] = rings[M - 1].z;
+      for (let j = 0; j < N; j++) {
+        const j1 = (j + 1) % N;
+        idx.push(c0, j1, j);
+        idx.push(o + j, o + j1, c1);
+      }
+    }
+    return { pos, idx: new Uint32Array(idx) };
+  }
+
+  function ringOf(N, z, f, th) {
+    const r = new Float64Array(N);
+    for (let j = 0; j < N; j++) r[j] = f(th ? th[j] : TAU * j / N);
+    return th ? { z, r, t: th } : { z, r };
+  }
+
+  // Angoli per un anello di smusso dell'esagono: i vertici cadono sul bordo curvo (±phi).
+  function chamferTheta(N, a, rc) {
+    if (rc <= a || rc >= a / Math.cos(Math.PI / 6)) return null;
+    const deg = Math.PI / 180, sec = Math.PI / 3, q = N / 6, c = Math.floor(q * 3 / 8);
+    const phi = Math.min(Math.max(Math.acos(a / rc), deg), 29 * deg);
+    const th = new Float64Array(N);
+    for (let i = 0; i < 6; i++) for (let k = 0; k < q; k++) {
+      let x;
+      if (k <= c) x = -sec / 2 + (sec / 2 - phi) * k / c;
+      else if (k <= q - c) x = -phi + 2 * phi * (k - c) / (q - 2 * c);
+      else x = phi + (sec / 2 - phi) * (k - q + c) / c;
+      th[i * q + k] = i * sec + sec / 2 + x;
+    }
+    return th;
+  }
+
+  // Angoli uniformi con il campione più vicino spostato su ogni spigolo dell'impronta
+  function snapTheta(N, corners) {
+    const step = TAU / N, th = Float64Array.from({ length: N }, (_, j) => j * step), used = new Set();
+    for (let c of corners) {
+      c = ((c % TAU) + TAU) % TAU;
+      let j = Math.round(c / step) % N;
+      if (used.has(j)) continue;
+      used.add(j);
+      th[j] = j === 0 && c > Math.PI ? c - TAU : c;
+    }
+    return th;
+  }
+
+  const COT30 = Math.sqrt(3);
+
+  // Raggio della faccia esterna della testa (quella appoggiata sul piano, z = 0)
+  function bottomR(head, dk, k) {
+    const R0 = dk / 2;
+    if (head === 'cyl') return R0 - Math.min(0.08 * R0, 0.15 * k);
+    if (head === 'button') return 0.6 * R0;
+    return R0;
+  }
+
+  // Raggio massimo disponibile per l'impronta (nella svasata il cono restringe la testa in profondità)
+  function driveR(head, dk, k, dt) {
+    return head === 'csk' ? dk / 2 - dt : bottomR(head, dk, k);
+  }
+
+  // Profilo esterno [z, r] delle teste rotonde, da z = 0 (faccia esterna) a z = k (sottotesta)
+  function headProfile(head, dk, k, R) {
+    const R0 = dk / 2;
+    if (head === 'cyl') { const c = R0 - bottomR(head, dk, k); return [[0, R0 - c], [c, R0], [k, R0]]; }
+    if (head === 'button') {
+      const rf = bottomR(head, dk, k), kd = 0.85 * k;
+      return lin(0, Math.PI / 2, 14).map(f => [kd * (1 - Math.cos(f)), rf + (R0 - rf) * Math.sin(f)]).concat([[k, R0]]);
+    }
+    const e = 0.08 * k; // svasata: piccolo bordo cilindrico poi cono fino al gambo
+    return [[0, R0], [e, R0], [k, R]];
+  }
+
+  // Impronta: funzione raggio(θ) a forma di stella e spigoli da rispettare
+  function driveShape(drive, ds, ds2, rb) {
+    if (drive === 'hex') return { f: t => hexR(ds / 2, t), corners: lin(0, TAU, 6).slice(0, 6), rmax: ds / Math.sqrt(3) };
+    if (drive === 'torx') {
+      const ro = ds / 2, ri = ds2 > 0 ? ds2 / 2 : 0.72 * ro;
+      return { f: t => { const c = Math.cos(6 * t); return ri + (ro - ri) * (1 + Math.sign(c) * Math.sqrt(Math.abs(c))) / 2; }, corners: [], rmax: ro };
+    }
+    const rect = (hw, hl) => t => Math.min(hw / Math.abs(Math.sin(t) || 1e-12), hl / Math.abs(Math.cos(t) || 1e-12));
+    if (drive === 'slot') {
+      const hw = ds / 2, hl = (ds2 > 0 ? ds2 : slotLen(rb, ds)) / 2, a = Math.atan2(hw, hl);
+      return { f: rect(hw, hl), corners: [a, -a, Math.PI - a, Math.PI + a], rmax: Math.hypot(hw, hl) };
+    }
+    // croce: due bracci rettangolari, apertura ds, larghezza ds2
+    const hl = ds / 2, hw = (ds2 > 0 ? ds2 : 0.2 * ds) / 2, a = Math.atan2(hw, hl), f1 = rect(hw, hl);
+    const corners = [];
+    for (let i = 0; i < 4; i++) corners.push(i * Math.PI / 2 - a, i * Math.PI / 2 + a, i * Math.PI / 2 + Math.PI / 4);
+    return { f: t => Math.max(f1(t), f1(t + Math.PI / 2)), corners, rmax: Math.hypot(hw, hl) };
+  }
+
+  // Controlli sulla testa: restituisce un elenco di problemi (vuoto se va tutto bene)
+  function checkHead(p) {
+    const errs = [];
+    const R = p.d / 2;
+    if (p.head === 'hex' || p.head === 'rod') return errs;
+    if (p.head === 'set') {
+      if (p.drive === 'none') return errs;
+      const c = (p.g || 0) / 2, rb = coreTip(p) - c, sh = driveShape(p.drive, p.ds, p.ds2, rb);
+      if (!(p.ds > 0)) errs.push('Misura impronta non valida.');
+      if (!(p.dt > 0)) errs.push('Profondità impronta non valida.');
+      else if (p.dt > p.L - 1) errs.push('L\'impronta è più profonda del grano.');
+      if (sh.rmax + c > rb - 0.25) errs.push('L\'impronta è troppo grande per il grano.');
+      return errs;
+    }
+    if (!(p.dk > p.d * 1.05)) errs.push('Il diametro della testa deve superare quello della vite.');
+    if (p.head === 'csk' && !(p.L > p.k + 2 * p.P)) errs.push('La lunghezza totale deve superare l\'altezza della testa svasata.');
+    if (p.drive !== 'none') {
+      const rb = driveR(p.head, p.dk, p.k, p.dt), sh = driveShape(p.drive, p.ds, p.ds2, rb);
+      if (!(p.ds > 0)) errs.push('Misura impronta non valida.');
+      if (p.drive === 'torx' && !(p.ds2 > 0 && p.ds2 < p.ds)) errs.push('Nel Torx il diametro interno B deve essere minore di A.');
+      if (p.drive === 'cross' && !(p.ds2 > 0 && p.ds2 < p.ds * 0.6)) errs.push('La larghezza del braccio deve essere minore di 0,6 × apertura.');
+      if (p.drive === 'slot' && !(p.ds2 > p.ds)) errs.push('Il taglio deve essere più lungo che largo.');
+      if (!(p.dt > 0)) errs.push('Profondità impronta non valida.');
+      else if (p.dt > p.k - 0.4) errs.push('L\'impronta è più profonda della testa.');
+      else if (!(rb > 0.5) || sh.rmax + (p.g || 0) / 2 > rb - 0.25) errs.push(p.head === 'csk' ? 'L\'impronta è troppo grande o troppo profonda per la testa svasata.' : 'L\'impronta è troppo grande per la testa.');
+    }
+    return errs;
+  }
+
+  // Vite. Testa appoggiata sul piano (z = 0), gambo verso l'alto.
+  // p: d, P, L, b, N, head (hex|cyl|button|csk), drive (none|hex|torx|cross|slot)
+  //    esagonale: s, k · rotonde: dk, k, ds, dt. Per la svasata L è la lunghezza totale.
+  function bolt(p) {
+    const { d, P, N } = p, head = p.head || 'hex', drive = head === 'hex' || head === 'rod' ? 'none' : (p.drive || 'none');
+    const th = thread(p.form, P, N, p.starts), h = th.h, R = d / 2, rings = [];
+    const headless = head === 'rod' || head === 'set', k = headless ? 0 : p.k, c = (p.g || 0) / 2;
+    const rTip = coreTip({ d, P, form: p.form });
+    let L = p.L;
+    if (headless) {
+      if (drive !== 'none') { // grano: impronta sulla faccia appoggiata al piano
+        const sh = driveShape(drive, p.ds, p.ds2, rTip - c), tt = snapTheta(N, sh.corners), f = t => sh.f(t) + c;
+        rings.push(ringOf(N, p.dt, f, tt), ringOf(N, 0, f, tt));
+      }
+    } else if (head === 'hex') {
+      const a = p.s / 2;
+      const rc0 = 0.92 * a, zc = Math.min(k * 0.45, (a / Math.cos(Math.PI / 6) - rc0) / COT30);
+      for (const z of lin(0, zc, 10)) rings.push(ringOf(N, z, t => Math.min(hexR(a, t), rc0 + z * COT30), chamferTheta(N, a, rc0 + z * COT30)));
+      rings.push(ringOf(N, k, t => hexR(a, t)));
+    } else {
+      if (drive !== 'none') {
+        const sh = driveShape(drive, p.ds, p.ds2, driveR(head, p.dk, k, p.dt)), tt = snapTheta(N, sh.corners);
+        const f = t => sh.f(t) + c; // impronta allargata del gioco
+        rings.push(ringOf(N, p.dt, f, tt), ringOf(N, 0, f, tt));
+      }
+      for (const [z, r] of headProfile(head, p.dk, k, R)) rings.push(ringOf(N, z, () => r));
+      if (head === 'csk') L -= k;
+    }
+    const b = headless ? L : Math.min(p.b, L);
+    const zt = L - b, dz = th.lead / N;
+    const shaft = (zs, t) => {
+      let r = R;
+      if (zs > zt) r = R - h * th.f(zs / P - th.st * t / TAU) * (headless ? 1 : Math.min(1, (zs - zt) / P));
+      r = Math.min(r, rTip + (L - zs));
+      if (headless) r = Math.min(r, rTip + zs); // smusso anche sull'estremità appoggiata
+      return r - c; // gioco: filetto ridotto di metà del gioco
+    };
+    let zl = zt > 1e-9 ? [0].concat(grid(zt, L, dz)) : grid(0, L, dz);
+    if (head === 'csk' && c === 0) zl = zl.slice(1); // il cono finisce già sul diametro del gambo
+    for (const zs of zl) rings.push(ringOf(N, k + zs, t => shaft(zs, t)));
+    const g = build(rings, N, false);
+    return p.lh ? mirror(g) : g;
+  }
+
+  // Dado esagonale (ISO 4032): smussi a 30° su entrambe le facce, svasatura a 90° del foro.
+  // Troncatura delle creste del filetto del dado: le allarga fino alla larghezza dell'ugello,
+  // ma toglie al massimo il 30% del filetto e il 40% della presa che resta con il gioco
+  function nutTrunc(p) {
+    const w = p.nozzle > 0 ? p.nozzle : 0;
+    if (!w) return 0;
+    const tr = p.form === 'tr', h = (tr ? 0.5 : 0.5413) * p.P, crest = (tr ? 0.366 : 0.25) * p.P, grow = 2 * Math.tan((tr ? 15 : 30) * Math.PI / 180);
+    return Math.max(0, Math.min(0.3 * h, 0.4 * (h - (p.g || 0)), (w - crest) / grow));
+  }
+  function nut(p) {
+    const { d, P, s, m, N } = p;
+    const cl = (p.g || 0) / 2; // gioco: foro allargato di metà del gioco
+    const th = thread(p.form, P, N, p.starts), R = d / 2, h = th.h, a = s / 2;
+    const rings = [];
+    // Ottimizzazione per la stampa FDM (p.nozzle = diametro dell'ugello), il dado si stampa appoggiato su una faccia:
+    // - smusso inferiore a 45° invece di 30°: niente sbalzo critico e meno "piede d'elefante" sul primo strato
+    // - ingresso del foro inferiore più largo di 0,2 mm, per compensare lo schiacciamento del primo strato
+    // - creste del filetto interno troncate finché sono larghe almeno quanto l'ugello: niente punte sottili che l'ugello non riesce a tracciare
+    const w = p.nozzle > 0 ? p.nozzle : 0, slopeB = w ? 1 : COT30;
+    const rc0 = 0.92 * a, rCorner = a / Math.cos(Math.PI / 6);
+    const zcB = Math.min(m * 0.3, (rCorner - rc0) / slopeB), zcT = Math.min(m * 0.3, (rCorner - rc0) / COT30);
+    const rOut = z => z < m / 2 ? rc0 + z * slopeB : rc0 + (m - z) * COT30;
+    for (const z of lin(0, zcB, 10).concat(lin(m - zcT, m, 10)))
+      rings.push(ringOf(N, z, (rz => t => Math.min(hexR(a, t), rz))(rOut(z)), chamferTheta(N, a, rOut(z))));
+    const csk = Math.min(R + cl + 0.15 * P, rc0 - 0.5), cskB = Math.min(csk + (w ? 0.2 : 0), rc0 - 0.5);
+    const rMin = R - h + cl + nutTrunc(p);
+    const inner = z => t => Math.max(R - h * th.f(z / P - th.st * t / TAU) + cl, rMin, z < m / 2 ? cskB - z : csk - (m - z));
+    for (const z of grid(0, m, th.lead / N).reverse()) rings.push(ringOf(N, z, inner(z)));
+    const g = build(rings, N, true);
+    return p.lh ? mirror(g) : g;
+  }
+
+  // Filetto sinistrorso: specchia il pezzo in X e inverte l'ordine dei vertici (le normali restano verso l'esterno)
+  function mirror(g) {
+    for (let i = 0; i < g.pos.length; i += 3) g.pos[i] = -g.pos[i];
+    for (let i = 0; i < g.idx.length; i += 3) { const t = g.idx[i + 1]; g.idx[i + 1] = g.idx[i + 2]; g.idx[i + 2] = t; }
+    return g;
+  }
+
+  // Rondella piana (ISO 7089): foro w1, esterno w2, spessore wh, piccolo smusso sul bordo esterno
+  function washer(p) {
+    const N = Math.max(p.N, 96), r1_ = (p.w1 + (p.g || 0)) / 2, r2 = p.w2 / 2, h = p.wh, c = Math.min(0.15 * h, 0.2);
+    const pts = [[0, r1_], [0, r2 - c], [c, r2], [h - c, r2], [h, r2 - c], [h, r1_]];
+    return build(pts.map(([z, r]) => ringOf(N, z, () => r)), N, true);
+  }
+
+  // STL binario
+  function stl(g, title) {
+    const n = g.idx.length / 3, buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf);
+    const head = ('nut-mate ' + (title || '')).slice(0, 79);
+    for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i) & 127);
+    dv.setUint32(80, n, true);
+    const P = g.pos, I = g.idx;
+    let o = 84;
+    for (let f = 0; f < n; f++) {
+      const a = I[f * 3] * 3, b = I[f * 3 + 1] * 3, c = I[f * 3 + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+      const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      for (const v of [nx, ny, nz]) { dv.setFloat32(o, v, true); o += 4; }
+      for (const q of [a, b, c]) for (let k = 0; k < 3; k++) { dv.setFloat32(o, P[q + k], true); o += 4; }
+      dv.setUint16(o, 0, true); o += 2;
+    }
+    return buf;
+  }
+
+  // Unisce più pezzi in un solo modello, ciascuno spostato di dx lungo X
+  function merge(parts) {
+    const nv = parts.reduce((a, x) => a + x.g.pos.length, 0), ni = parts.reduce((a, x) => a + x.g.idx.length, 0);
+    const pos = new Float32Array(nv), idx = new Uint32Array(ni);
+    let po = 0, io = 0;
+    for (const { g, dx } of parts) {
+      const base = po / 3;
+      for (let i = 0; i < g.pos.length; i += 3) { pos[po++] = g.pos[i] + dx; pos[po++] = g.pos[i + 1]; pos[po++] = g.pos[i + 2]; }
+      for (let i = 0; i < g.idx.length; i++) idx[io++] = g.idx[i] + base;
+    }
+    return { pos, idx };
+  }
+
+  const api = { SYS, nutTrunc, thread, coreTip, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, nut, washer, stl, prof };
+  if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
+})(this);
