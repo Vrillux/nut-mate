@@ -22,7 +22,7 @@ jobs:
       # i file del sito si caricano qui e non in deploy: GitHub può metterci qualche secondo a renderli visibili
       - name: Raccoglie i file del sito
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: mkdir _site && cp -r index.html gen.js i18n.js favicon.svg vendor LICENSE _site/
+        run: mkdir _site && cp -r index.html gen.js export.js i18n.js favicon.svg vendor LICENSE _site/
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

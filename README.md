@@ -2,7 +2,7 @@
 
 **English** · [Italiano](README.it.md)
 
-Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size, check the part and download the STL. It runs in the browser, with nothing to install.
+Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size, check the part and download it as STL, 3MF or STEP. It runs in the browser, with nothing to install.
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
@@ -14,7 +14,8 @@ Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size
 - **Heads**: hex, cylinder, button, countersunk. Plus set screws and threaded rods.
 - **Drives**: hex socket, Torx, Phillips and slot.
 - **Print profiles**: 0.2 / 0.4 / 0.6 / 0.8 mm nozzles and resin, each with its own clearance. With FDM profiles the nut shape adapts to printing too.
-- **Kits**: screw, nut and washer in a single STL.
+- **Kits**: screw, nut and washer in a single file.
+- **Three formats**: STL and 3MF for slicers, STEP for CAD. STEP files contain real surfaces (planes, cylinders, helical flanks) instead of triangles, so you can measure and edit them.
 - **Warnings** when the pitch is too fine or the thread barely engages.
 - **Two modes**: Standard with the essentials, Advanced to change every dimension.
 - **English and Italian**, with a button to switch language.
@@ -67,7 +68,8 @@ Dimensions changed by hand are added at the end: `hd7`, for example, is a 7 mm h
 | `index.html` | interface, 3D preview and seed |
 | `i18n.js` | English texts |
 | `gen.js` | size tables and geometry, no dependencies |
-| `tests/` | mesh and translation checks |
+| `export.js` | 3MF and STEP export, no dependencies |
+| `tests/` | mesh, export and translation checks |
 | `vendor/` | three.js and fonts, included in the project |
 
 Code comments are in Italian. `gen.js` also works on its own, in the browser (`Gen`) or in Node:
@@ -79,7 +81,15 @@ const nut = Gen.nut({ ...m8, N: 96, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 
 require('fs').writeFileSync('nut-m8.stl', Buffer.from(Gen.stl(nut, 'M8 nut')));
 ```
 
-The tests generate parts in every size, check that each mesh is watertight and that every text is translated:
+`export.js` adds 3MF and STEP to `Gen`:
+
+```js
+require('./export.js');
+const p = { ...m8, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 };
+require('fs').writeFileSync('nut-m8.step', Gen.step([{ kind: 'nut', p }], 'M8 nut'));
+```
+
+The tests generate parts in every size, check that each mesh is watertight, that each STEP solid is closed and that every text is translated:
 
 ```bash
 npm test
@@ -89,15 +99,16 @@ npm test
 
 - Profile clearances are starting values: they vary with printer and material. Print a test screw and nut first.
 - Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws.
+- STEP needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.
 - Printed parts do not replace metal fasteners where there are loads or safety risks.
 
 ## Privacy
 
-nut-mate collects no data and uses no cookies. Everything happens in your browser, which stores only the language and the choice between Standard and Advanced.
+nut-mate collects no data and uses no cookies. Everything happens in your browser, which stores only the language, the file format and the choice between Standard and Advanced.
 
 ## License
 
-[MIT](LICENSE). The STL files you generate are yours to use, sell and share.
+[MIT](LICENSE). The files you generate are yours to use, sell and share.
 
 ## Third-party components
 

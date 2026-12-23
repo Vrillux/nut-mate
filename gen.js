@@ -462,6 +462,6 @@
     return { pos, idx };
   }
 
-  const api = { SYS, nutTrunc, thread, coreTip, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, nut, washer, stl, prof };
+  const api = { SYS, nutTrunc, thread, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, nut, washer, stl, prof };
   if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
 })(this);

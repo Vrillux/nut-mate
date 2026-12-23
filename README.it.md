@@ -2,7 +2,7 @@
 
 [English](README.md) · **Italiano**
 
-Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli la misura, guardi il pezzo e scarichi l'STL. Funziona nel browser, senza installare nulla.
+Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Funziona nel browser, senza installare nulla.
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
@@ -14,7 +14,8 @@ Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli l
 - **Teste**: esagonale, cilindrica, bombata, svasata. In più grani e barre filettate.
 - **Impronte**: brugola, Torx, croce e taglio.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
-- **Kit**: vite, dado e rondella in un solo STL.
+- **Kit**: vite, dado e rondella in un solo file.
+- **Tre formati**: STL e 3MF per gli slicer, STEP per i CAD. Lo STEP contiene superfici vere (piani, cilindri, fianchi elicoidali) invece di triangoli, quindi si può misurare e modificare.
 - **Avvisi** quando il passo è troppo fine o il filetto fa poca presa.
 - **Due modalità**: Standard con l'essenziale, Avanzata per cambiare ogni misura.
 - **Italiano e inglese**, con un pulsante per cambiare lingua.
@@ -58,7 +59,8 @@ Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado
 | `index.html` | interfaccia, anteprima 3D e seed |
 | `i18n.js` | testi in inglese |
 | `gen.js` | tabelle delle misure e geometria, senza dipendenze |
-| `tests/` | controlli sulle mesh e sulle traduzioni |
+| `export.js` | esportazione 3MF e STEP, senza dipendenze |
+| `tests/` | controlli su mesh, esportazioni e traduzioni |
 | `vendor/` | three.js e caratteri, inclusi nel progetto |
 
 `gen.js` si può usare anche da solo, nel browser (`Gen`) o in Node:
@@ -70,7 +72,15 @@ const dado = Gen.nut({ ...m8, N: 96, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1
 require('fs').writeFileSync('dado-m8.stl', Buffer.from(Gen.stl(dado, 'dado M8')));
 ```
 
-I test generano i pezzi di tutte le misure, verificano che ogni mesh sia chiusa e che ogni testo sia tradotto:
+`export.js` aggiunge a `Gen` i formati 3MF e STEP:
+
+```js
+require('./export.js');
+const p = { ...m8, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 };
+require('fs').writeFileSync('dado-m8.step', Gen.step([{ kind: 'nut', p }], 'dado M8'));
+```
+
+I test generano i pezzi di tutte le misure, verificano che ogni mesh e ogni solido STEP siano chiusi e che ogni testo sia tradotto:
 
 ```bash
 npm test
@@ -80,15 +90,16 @@ npm test
 
 - I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima una vite e un dado di prova.
 - Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
+- Lo STEP richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
 - I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.
 
 ## Privacy
 
-nut-mate non raccoglie dati e non usa cookie. Tutto avviene nel browser, dove resta salvate solo la lingua e la scelta tra Standard e Avanzata.
+nut-mate non raccoglie dati e non usa cookie. Tutto avviene nel browser, dove restano salvati solo la lingua, il formato del file e la scelta tra Standard e Avanzata.
 
 ## Licenza
 
-[MIT](LICENSE). Gli STL che generi sono tuoi: puoi usarli, venderli e condividerli.
+[MIT](LICENSE). I file che generi sono tuoi: puoi usarli, venderli e condividerli.
 
 ## Componenti di terze parti
 

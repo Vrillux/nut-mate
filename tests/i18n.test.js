@@ -17,7 +17,7 @@ add(script, new RegExp(`\\be\\.push\\(${STR}`, 'g'));
 add(script, /\be\.push\("([^"]+)"/g);
 add(gen, new RegExp(`errs\\.push\\((?:p\\.head === 'csk' \\? '(?:[^'\\\\]|\\\\.)*' : )?${STR}`, 'g'));
 
-const same = new Set(['nut-mate', 'Standard', 'Torx', 'M8 × 30', '']); // uguali nelle due lingue
+const same = new Set(['nut-mate', 'Standard', 'Torx', 'STL', '3MF', 'STEP', 'M8 × 30', '']); // uguali nelle due lingue
 const trimmed = new Set(Object.keys(EN).map(k => k.trim()));
 const holes = s => [...new Set(s.match(/\{\d\}/g))].sort().join();
 const errors = [...used].filter(k => !same.has(k) && !trimmed.has(k)).map(k => 'manca la traduzione di: ' + k);

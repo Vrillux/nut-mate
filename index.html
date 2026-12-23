@@ -6,7 +6,7 @@
 <title>nut-mate · Generatore di viti e dadi</title>
 <meta name="description" content="Generatore gratuito di viti, dadi e rondelle da stampare in 3D. Free generator of 3D-printable screws, nuts and washers.">
 <meta property="og:title" content="nut-mate">
-<meta property="og:description" content="Viti e dadi da stampare in 3D, in STL. 3D-printable screws and nuts, as STL.">
+<meta property="og:description" content="Viti e dadi da stampare in 3D, in STL, 3MF e STEP. 3D-printable screws and nuts, as STL, 3MF and STEP.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
@@ -100,6 +100,9 @@ main{position:relative;background:radial-gradient(120% 95% at 50% 30%,var(--s1),
 header{position:relative}
 #lang{position:absolute;right:-10px;top:-2px;height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--mut);font:500 13px Inter,sans-serif;cursor:pointer}
 #lang:hover{color:var(--ink);background:var(--field)}
+.fmt{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:var(--field)}
+.fmt button{height:32px;border:0;border-radius:9px;background:none;color:var(--mut);font:500 13px Inter,sans-serif;cursor:pointer}
+.fmt button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0000001f,0 0 0 1px var(--line)}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:760px){
@@ -294,7 +297,12 @@ header{position:relative}
   <div class="foot">
     <p class="warn" id="warn" hidden></p>
     <p class="note" id="note" hidden></p>
-    <button class="dl" id="dl" type="button"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v10m-4.5-4.5L9 12l4.5-4.5M3 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Scarica STL</button>
+    <div class="fmt" id="fmt" role="group" aria-label="Formato del file">
+      <button type="button" data-f="stl" aria-pressed="true">STL</button>
+      <button type="button" data-f="3mf" aria-pressed="false">3MF</button>
+      <button type="button" data-f="step" aria-pressed="false">STEP</button>
+    </div>
+    <button class="dl" id="dl" type="button"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v10m-4.5-4.5L9 12l4.5-4.5M3 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dlText">Scarica STL</span></button>
     <p class="msg" id="msg" aria-live="polite"></p>
   </div>
 </aside>
@@ -315,6 +323,7 @@ header{position:relative}
 
 <script src="i18n.js"></script>
 <script src="gen.js"></script>
+<script src="export.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/RoomEnvironment.js"></script>
 <script>
@@ -350,7 +359,7 @@ header{position:relative}
     store('nut-mate-lang', lang);
     fixedTexts();
     fillSizes(); fillPitch(); $('pitchSel').value = pitch; fillTools($('tool').value);
-    modeUI(S.adv);
+    modeUI(S.adv); dlLabel();
     seedMsg(t(SEED_HELP));
     regen();
   });
@@ -607,7 +616,7 @@ header{position:relative}
     initControls(ren.domElement);
     $('load').remove();
   } else {
-    $('load').textContent = t('Anteprima 3D non disponibile: puoi comunque scaricare l\'STL.');
+    $('load').textContent = t('Anteprima 3D non disponibile: puoi comunque scaricare il file.');
   }
 
   // normali morbide sulle superfici curve, spigoli netti dove le facce piegano più di 40°
@@ -768,14 +777,14 @@ header{position:relative}
   function buildGeo(p) {
     let g = p.part === 'bolt' ? Gen.bolt(p) : p.part === 'nut' ? Gen.nut(p) : Gen.washer(p);
     let kit = '';
+    const pieces = [{ g, dx: 0, kind: p.part, p }];
     if (p.part === 'bolt' && (p.kitNut || p.kitWasher)) { // pezzi affiancati sul piano, 4 mm di distanza
-      const parts = [{ g, dx: 0 }];
       let x = p.head === 'hex' ? p.s / Math.sqrt(3) : p.headless ? p.d / 2 : p.dk / 2;
-      if (p.kitNut) { const rn = p.ns / Math.sqrt(3); x += 4 + rn; parts.push({ g: Gen.nut({ ...p, s: p.ns }), dx: x }); x += rn; kit += t(' + dado'); }
-      if (p.kitWasher) { const rw = p.w2 / 2; x += 4 + rw; parts.push({ g: Gen.washer(p), dx: x }); kit += t(' + rondella'); }
-      g = Gen.merge(parts);
+      if (p.kitNut) { const rn = p.ns / Math.sqrt(3); x += 4 + rn; const q = { ...p, s: p.ns }; pieces.push({ g: Gen.nut(q), dx: x, kind: 'nut', p: q }); x += rn; kit += t(' + dado'); }
+      if (p.kitWasher) { const rw = p.w2 / 2; x += 4 + rw; pieces.push({ g: Gen.washer(p), dx: x, kind: 'washer', p }); kit += t(' + rondella'); }
+      g = Gen.merge(pieces);
     }
-    return { g, kit };
+    return { g, kit, pieces };
   }
   // nome del filetto: M8, M8 × 1, 1/4"-20 UNC, TR8×8 (P2), con LH se sinistrorso
   function threadName(p) {
@@ -826,12 +835,12 @@ header{position:relative}
     $('note').hidden = !p.note || !!p.errs.length;
     $('note').textContent = p.note;
     if (p.errs.length) return;
-    const { g, kit } = buildGeo(p), D = describe(p, kit);
-    S.geo = g; S.file = D.file;
+    const { g, kit, pieces } = buildGeo(p), D = describe(p, kit);
+    S.geo = g; S.file = D.file.replace(/\.stl$/, ''); S.pieces = pieces;
     $('name').textContent = D.name;
     $('desc').textContent = D.desc;
     const tri = g.idx.length / 3, kb = (84 + 50 * tri) / 1024;
-    stats(D.stats.concat([['File', kb > 1024 ? fmt(kb / 1024) + ' MB' : Math.round(kb) + ' KB']]));
+    stats(D.stats.concat([['STL', kb > 1024 ? fmt(kb / 1024) + ' MB' : Math.round(kb) + ' KB']]));
     show(g, refitNext);
     refitNext = false;
     $('msg').textContent = S.pending || '';
@@ -853,9 +862,31 @@ header{position:relative}
       out.textContent = t('Scaricato: {0}', name);
     } catch { out.textContent = t('Il download non è disponibile in questa vista.'); }
   }
-  $('dl').addEventListener('click', () => {
-    if (S.geo) saveFile(S.file, new Blob([Gen.stl(S.geo, S.file)]), $('msg'));
+  // --- formato del file: STL e 3MF per la stampa, STEP per i programmi CAD ---
+  function setFormat(f) {
+    S.format = f;
+    store('nut-mate-format', f);
+    for (const b of $('fmt').children) b.setAttribute('aria-pressed', b.dataset.f === f);
+    dlLabel();
+  }
+  function dlLabel() { $('dlText').textContent = t('Scarica {0}', S.format.toUpperCase()); }
+  async function makeFile(f) {
+    if (f === 'stl') return new Blob([Gen.stl(S.geo, S.file)], { type: 'model/stl' });
+    const names = { bolt: t('Vite'), nut: t('Dado'), washer: t('Rondella') };
+    if (f === '3mf') return new Blob([await Gen.threemf(S.pieces.map(x => ({ ...x, name: names[x.kind] })), S.file)], { type: 'model/3mf' });
+    return new Blob([Gen.step(S.pieces, S.file)], { type: 'model/step' });
+  }
+  $('fmt').addEventListener('click', e => { const f = e.target.closest('button')?.dataset.f; if (f) setFormat(f); });
+  $('dl').addEventListener('click', async () => {
+    if (!S.geo || S.busy) return;
+    const f = S.format, name = `${S.file}.${f}`;
+    S.busy = true;
+    if (f !== 'stl') { $('msg').textContent = t('Preparo il file…'); await new Promise(r => setTimeout(r, 30)); }
+    try { saveFile(name, await makeFile(f), $('msg')); }
+    catch (e) { $('msg').textContent = /^Per lo STEP/.test(e.message) ? t(e.message) : t('Non riesco a creare il file {0} per questa misura: prova un altro formato.', f.toUpperCase()); }
+    S.busy = false;
   });
+  setFormat(['stl', '3mf', 'step'].find(f => f === store('nut-mate-format')) || 'stl');
 
 
   function modeUI(adv) {
