@@ -18,6 +18,7 @@ Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli l
 - **Tre formati**: STL e 3MF per gli slicer, STEP per i CAD. Lo STEP contiene superfici vere (piani, cilindri, fianchi elicoidali) invece di triangoli, quindi si può misurare e modificare.
 - **Avvisi** quando il passo è troppo fine o il filetto fa poca presa.
 - **Due modalità**: Standard con l'essenziale, Avanzata per cambiare ogni misura.
+- **Spiegazioni integrate**: la «i» accanto a ogni impostazione dice a cosa serve.
 - **Italiano e inglese**, con un pulsante per cambiare lingua.
 - **Seed**: un codice leggibile che riproduce la configurazione esatta.
 

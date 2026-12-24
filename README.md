@@ -18,6 +18,7 @@ Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size
 - **Three formats**: STL and 3MF for slicers, STEP for CAD. STEP files contain real surfaces (planes, cylinders, helical flanks) instead of triangles, so you can measure and edit them.
 - **Warnings** when the pitch is too fine or the thread barely engages.
 - **Two modes**: Standard with the essentials, Advanced to change every dimension.
+- **Built-in explanations**: the “i” next to each setting says what it does.
 - **English and Italian**, with a button to switch language.
 - **Seed**: a readable code that reproduces the exact configuration.
 

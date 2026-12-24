@@ -16,24 +16,44 @@
   --bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eeee);--mut:light-dark(#646b72,#93a2a4);
   --line:light-dark(#e6e9ec,#1f2c2f);--field:light-dark(#f3f5f6,#142023);--hov:light-dark(#e9edef,#1a292d);
   --acc:light-dark(#0b5d63,#5cc2c3);--on:light-dark(#ffffff,#05272a);--warn:light-dark(#b3261e,#ff8f84);
-  --s1:light-dark(#fbfcfc,#142226);--s2:light-dark(#dfe5e7,#070d0f)}
+  --s1:light-dark(#fbfcfc,#142226);--s2:light-dark(#dfe5e7,#070d0f);
+  --pro:light-dark(#b4500b,#ffb26b);--onpro:light-dark(#ffffff,#2b1500);--pop:light-dark(#ffffff,#22343a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;display:grid;grid-template-columns:minmax(0,404px) minmax(0,1fr);-webkit-font-smoothing:antialiased}
 aside{overflow-y:auto;padding:28px 24px 0;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:24px}
 aside>*{flex-shrink:0}
 h1{font:400 34px/1.05 "Libre Caslon Text",Georgia,serif;margin:0;letter-spacing:-.01em}
 .sub{margin:6px 0 0;color:var(--mut)}
 
-/* interruttore Standard / Avanzata */
-.sw{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;height:44px;margin-top:18px;border-radius:12px;background:var(--field);border:0;padding:4px;cursor:pointer;font:500 14px Inter,sans-serif}
-.sw::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:9px;background:var(--bg);box-shadow:0 1px 3px #0000001f,0 0 0 1px var(--line);transition:transform .2s ease}
-.sw[aria-checked=true]::before{transform:translateX(100%)}
-.sw span{position:relative;display:flex;align-items:center;justify-content:center;color:var(--mut)}
-.sw i{display:none}
-.sw[aria-checked=false] span:first-child,.sw[aria-checked=true] span:last-child{color:var(--ink)}
+/* interruttore Standard / Avanzata: la metà attiva è piena, e in Avanzata cambia colore */
+.modecap{display:flex;margin:20px 0 8px;font-weight:600}
+.sw{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;height:64px;border-radius:16px;background:var(--field);border:0;padding:4px;cursor:pointer;font:600 15px/1.25 Inter,sans-serif;box-shadow:inset 0 0 0 1px var(--line);transition:background .15s}
+.sw:hover{background:var(--hov)}
+.sw::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:12px;background:var(--acc);box-shadow:0 2px 8px #00000033;transition:transform .28s cubic-bezier(.3,1.3,.5,1),background .28s}
+.sw[aria-checked=true]::before{transform:translateX(100%);background:var(--pro)}
+.sw>span{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mut);transition:color .2s}
+.sw small{font-weight:400;font-size:12px}
+.sw[aria-checked=false]>span:first-child{color:var(--on)}
+.sw[aria-checked=true]>span:last-child{color:var(--onpro)}
+#modeHint{margin-top:8px;color:var(--pro);font-weight:500}
+/* campi appena sbloccati: un lampo di colore per farli notare */
+@keyframes unlock{0%,45%{box-shadow:0 0 0 2px var(--pro)}100%{box-shadow:0 0 0 2px transparent}}
+.unlock :is(input,select){animation:unlock 2s ease-out}
+
+/* spiegazioni delle impostazioni */
+.cap{display:flex;align-items:center;gap:4px;letter-spacing:-.02em}
+.info{position:relative;flex:none;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);cursor:help}
+.info::after{content:"";position:absolute;inset:-7px}
+.info svg{display:block;width:16px;height:16px}
+.info:hover,.info[aria-expanded=true]{color:var(--acc)}
+#tip{position:fixed;z-index:20;left:0;top:0;width:max-content;max-width:min(280px,calc(100vw - 24px));padding:12px 14px;border-radius:12px;background:var(--pop);color:var(--ink);font-size:13.5px;line-height:1.45;box-shadow:0 10px 34px #00000038,0 0 0 1px var(--line)}
+#tip b{display:block;font-weight:600;margin-bottom:3px}
+#tip::before{content:"";position:absolute;left:var(--ax);top:-5px;width:10px;height:10px;margin-left:-5px;background:var(--pop);box-shadow:-1px -1px 0 var(--line);transform:rotate(45deg)}
+#tip.up::before{top:auto;bottom:-5px;transform:rotate(225deg)}
+.fmtrow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
 
 /* schede del pezzo */
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin-top:-6px}
@@ -43,7 +63,7 @@ h1{font:400 34px/1.05 "Libre Caslon Text",Georgia,serif;margin:0;letter-spacing:
 
 fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px}
 legend{font-weight:600;font-size:15px;margin-bottom:12px;padding:0}
-label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}
+label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-size:13px;color:var(--mut)}
 .full{grid-column:1/-1}
 input,select{font:15px Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid transparent;border-radius:10px;height:44px;padding:0 12px;width:100%;transition:border-color .15s,background .15s}
 select{appearance:none;padding-right:34px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a949a' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 13px center}
@@ -104,7 +124,7 @@ header{position:relative}
 .fmt button{height:32px;border:0;border-radius:9px;background:none;color:var(--mut);font:500 13px Inter,sans-serif;cursor:pointer}
 .fmt button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0000001f,0 0 0 1px var(--line)}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:760px){
   body{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto}
   main{grid-row:1;min-height:62vh}
@@ -125,8 +145,9 @@ header{position:relative}
     <h1>nut-mate</h1>
     <button id="lang" type="button"></button>
     <p class="sub">Bulloneria filettata pronta per la stampa 3D.</p>
-    <button id="mode" class="sw" type="button" role="switch" aria-checked="false" aria-label="Modalità avanzata"><span><i></i>Standard</span><span><i></i>Avanzata</span></button>
-    <p class="msg" id="modeHint" hidden></p>
+    <div class="cap modecap" id="modeCap"><span id="modeLab">Modalità</span></div>
+    <button id="mode" class="sw" type="button" role="switch" aria-checked="false" aria-label="Modalità avanzata"><span>Standard<small>Solo l'essenziale</small></span><span>Avanzata<small>Tutte le misure</small></span></button>
+    <p class="msg" id="modeHint" aria-live="polite" hidden></p>
   </header>
 
   <div class="seg" role="tablist" aria-label="Pezzo">
@@ -297,10 +318,12 @@ header{position:relative}
   <div class="foot">
     <p class="warn" id="warn" hidden></p>
     <p class="note" id="note" hidden></p>
-    <div class="fmt" id="fmt" role="group" aria-label="Formato del file">
-      <button type="button" data-f="stl" aria-pressed="true">STL</button>
-      <button type="button" data-f="3mf" aria-pressed="false">3MF</button>
-      <button type="button" data-f="step" aria-pressed="false">STEP</button>
+    <div class="fmtrow" id="fmtRow">
+      <div class="fmt" id="fmt" role="group" aria-label="Formato del file">
+        <button type="button" data-f="stl" aria-pressed="true">STL</button>
+        <button type="button" data-f="3mf" aria-pressed="false">3MF</button>
+        <button type="button" data-f="step" aria-pressed="false">STEP</button>
+      </div>
     </div>
     <button class="dl" id="dl" type="button"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2v10m-4.5-4.5L9 12l4.5-4.5M3 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="dlText">Scarica STL</span></button>
     <p class="msg" id="msg" aria-live="polite"></p>
@@ -320,6 +343,9 @@ header{position:relative}
   <div class="hud"><b id="name"></b><span id="desc"></span><span class="hint">Trascina per ruotare · tasto destro per spostare · rotella per lo zoom</span></div>
   <div class="stats" id="stats"></div>
 </main>
+
+<div id="tip" role="tooltip" hidden></div>
+<span id="infoWord" hidden>Informazioni su</span>
 
 <script src="i18n.js"></script>
 <script src="gen.js"></script>
@@ -356,6 +382,7 @@ header{position:relative}
   $('lang').addEventListener('click', () => {
     const pitch = $('pitchSel').value;
     lang = lang === 'it' ? 'en' : 'it';
+    hideTip();
     store('nut-mate-lang', lang);
     fixedTexts();
     fillSizes(); fillPitch(); $('pitchSel').value = pitch; fillTools($('tool').value);
@@ -451,6 +478,9 @@ header{position:relative}
     fillAll();
   }
 
+  // campi visibili solo perché è attiva la modalità avanzata
+  const unlocked = () => S.adv ? [...document.querySelectorAll('aside label')].filter(x => x.closest('.adv') && !x.closest('[hidden]')) : [];
+
   // la scheda Testa modifica la stessa vite della scheda Vite
   const part = () => S.type === 'head' ? 'bolt' : S.type;
   function vis() {
@@ -464,6 +494,9 @@ header{position:relative}
     if (type === 'bolt' && !headless) on.add('bolt-partial');
     for (const el of document.querySelectorAll('[data-show], .adv'))
       el.hidden = (el.dataset.show && !el.dataset.show.split(' ').some(x => on.has(x))) || (!S.adv && el.classList.contains('adv'));
+    const extra = unlocked().length;
+    $('modeHint').hidden = !extra;
+    $('modeHint').textContent = t(extra === 1 ? '{0} impostazione in più in questa scheda' : '{0} impostazioni in più in questa scheda', extra);
     const pc = $('prof').querySelector('option[value=custom]');
     pc.hidden = !S.adv && $('prof').value !== 'custom';
     const g = num('g') || 0;
@@ -518,6 +551,7 @@ header{position:relative}
 
   const TABS = ['bolt', 'head', 'nut', 'washer'];
   function setType(t) {
+    hideTip();
     const before = part();
     S.type = t;
     for (const x of TABS) $('t-' + x).setAttribute('aria-pressed', t === x);
@@ -893,9 +927,7 @@ header{position:relative}
     S.adv = adv;
     try { localStorage.setItem('nut-mate-mode', adv ? 'avanzata' : 'standard'); } catch {}
     $('mode').setAttribute('aria-checked', adv);
-    $('modeHint').textContent = adv
-      ? t('Tutte le quote sbloccate: diametro e passo liberi, misure di testa, impronta e dado.')
-      : t('Solo l\'essenziale: misura, lunghezza, tipo di testa e impronta, altezza del dado, profilo di stampa. Il resto segue le norme ISO.');
+    hideTip();
   }
   function setMode(adv) {
     modeUI(adv);
@@ -918,7 +950,14 @@ header{position:relative}
     fillSizes();
     vis();
   }
-  $('mode').addEventListener('click', () => { setMode(!S.adv); regen(); });
+  $('mode').addEventListener('click', () => {
+    setMode(!S.adv);
+    regen();
+    for (const el of unlocked()) {
+      el.classList.add('unlock');
+      setTimeout(() => el.classList.remove('unlock'), 2000);
+    }
+  });
 
   // --- seed: un codice leggibile per ogni impostazione, uniti da trattini ---
   // Sempre presenti: pezzo, misura, lunghezza, testa, impronta, profilo, modalità (es. V-M8-L30-ESA-BRU-F4-S).
@@ -1050,6 +1089,115 @@ header{position:relative}
     seedMsg(ok ? t('Seed copiato: incollalo a chi vuoi.') : t('Seleziona il seed e copialo a mano.'));
     if (ok) { b.classList.add('done'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('done'), 1600); }
   });
+
+  // --- spiegazioni: una "i" accanto a ogni impostazione, al passaggio del mouse o con un clic ---
+  const HELP = {
+    mode: () => t('Standard mostra solo le scelte essenziali e calcola il resto secondo le norme. Avanzata sblocca tutte le misure. Tornando a Standard, le misure modificate tornano a norma.'),
+    sys: () => t('La famiglia di filetti. Metrica è la più comune in Europa, UNC e UNF sono in pollici, la trapezoidale serve per viti di movimento, come quelle di morse e assi.'),
+    size: () => S.type === 'washer' ? t('La vite che deve passare nella rondella: M8 va con una vite M8.')
+      : t('La misura della vite. Nelle metriche il numero è il diametro esterno in mm: M8 = 8 mm. Vite e dado devono avere la stessa misura.'),
+    d: () => t('Il diametro esterno del filetto. Per cambiarlo a mano scegli «Personalizzata» in Misura.'),
+    pitchSel: () => t('La distanza tra una cresta del filetto e la successiva. Il passo grosso si stampa meglio. Vite e dado devono avere lo stesso passo.'),
+    P: () => t('Il passo in millimetri. Per scriverlo a mano scegli «Personalizzato» in Passo.'),
+    starts: () => t('Quanti filetti corrono affiancati. Con 2 principi la vite avanza del doppio a ogni giro. Per una vite normale lascia 1.'),
+    lh: () => t('Filetto al contrario: si avvita in senso antiorario. Serve quando la rotazione allenterebbe una vite normale. Anche il dado deve essere sinistrorso.'),
+    L: () => $('head').value === 'csk' ? t('La lunghezza di tutta la vite, testa compresa, perché la testa svasata entra nel pezzo.')
+      : /^(set|rod)$/.test($('head').value) ? t('La lunghezza totale del pezzo, da un\'estremità all\'altra.')
+      : t('La lunghezza del gambo, misurata sotto la testa. La testa non è compresa.'),
+    b: () => t('Quanta parte del gambo è filettata, partendo dalla punta. Il resto rimane liscio.'),
+    full: () => t('Il filetto copre tutto il gambo, fino alla testa. Se è spento, vicino alla testa resta un tratto liscio.'),
+    kitNut: () => t('Aggiunge allo stesso file un dado della stessa misura, affiancato alla vite. Le sue misure sono nella scheda Dado.'),
+    kitWasher: () => t('Aggiunge allo stesso file una rondella adatta alla vite. Le sue misure sono nella scheda Rondella.'),
+    head: () => t('La forma della testa. Esagonale si stringe con la chiave, cilindrica e bombata sporgono, svasata resta a filo. Grano e barra non hanno testa.'),
+    drive: () => t('L\'incavo in cui entra l\'utensile: brugola, Torx, croce o taglio.'),
+    s: () => t('La distanza tra due facce opposte della testa: è la misura della chiave da usare.'),
+    dk: () => t('Quanto è larga la testa. Più è larga, meglio distribuisce la pressione sul pezzo.'),
+    k: () => t('Quanto è alta la testa. Se la abbassi, controlla che ci stia ancora l\'impronta.'),
+    tool: () => t('L\'utensile con cui avviterai, per esempio brugola 6 o Torx T30. Le misure dell\'impronta si compilano da sole.'),
+    ds: () => ({
+      hex: () => t('La misura della brugola, cioè la distanza tra due facce opposte. Il gioco di stampa si aggiunge da solo.'),
+      torx: () => t('La distanza tra due punte opposte della stella.'),
+      cross: () => t('Quanto è larga la croce, da un\'estremità all\'altra.'),
+      slot: () => t('Lo spessore del taglio: deve corrispondere alla lama del cacciavite.')
+    }[$('drive').value] || (() => ''))(),
+    ds2: () => ({
+      torx: () => t('La distanza tra due rientranze opposte della stella. Deve essere minore di A.'),
+      cross: () => t('Quanto è spesso ogni braccio della croce.'),
+      slot: () => t('Quanto è lungo il taglio attraverso la testa.')
+    }[$('drive').value] || (() => ''))(),
+    dt: () => t('Quanto l\'utensile entra nella vite. Più profonda dà più presa, ma lascia meno materiale nella testa.'),
+    ns: () => t('La distanza tra due facce opposte del dado: è la misura della chiave da usare.'),
+    m: () => t('Quanto è alto il dado. Più è alto, più filetto fa presa e più tiene: utile con la plastica.'),
+    w1: () => t('Il diametro del foro. Deve essere un po\' più largo della vite.'),
+    w2: () => t('Quanto è larga la rondella. Più è larga, meglio distribuisce la pressione.'),
+    wh: () => t('Quanto è spessa la rondella.'),
+    prof: () => t('Scegli l\'ugello o il tipo della tua stampante: gioco e qualità si regolano da soli, così vite e dado si avvitano dopo la stampa.'),
+    g: () => t('Lo spazio lasciato tra vite e dado. Se si avvita a fatica aumentalo, se balla riducilo.'),
+    q: () => t('Quanti segmenti formano ogni giro. Alta dà curve più lisce, ma file più pesanti. Non cambia lo STEP, che ha curve esatte.'),
+    seed: () => t('Un codice che riassume tutte le impostazioni. Chi lo incolla qui ottiene lo stesso identico pezzo.'),
+    fmt: () => t('STL va bene per tutti gli slicer. 3MF è più leggero e tiene separati i pezzi. STEP serve per modificare il pezzo nei programmi CAD.')
+  };
+  const tip = $('tip'), TIP = { btn: null, pinned: false, timer: 0 };
+  function hideTip() {
+    clearTimeout(TIP.timer);
+    if (TIP.btn) TIP.btn.setAttribute('aria-expanded', 'false');
+    TIP.btn = null; TIP.pinned = false;
+    tip.hidden = true;
+  }
+  function placeTip() {
+    if (!TIP.btn) return;
+    const b = TIP.btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, x = b.left + b.width / 2;
+    if (b.bottom < 0 || b.top > innerHeight) return hideTip();
+    const left = Math.max(12, Math.min(x - 28, innerWidth - w - 12)), up = b.bottom + 12 + h > innerHeight - 8 && b.top - 12 - h > 8;
+    tip.classList.toggle('up', up);
+    tip.style.left = left + 'px';
+    tip.style.top = (up ? b.top - 12 - h : b.bottom + 12) + 'px';
+    tip.style.setProperty('--ax', x - left + 'px');
+  }
+  function showTip(btn, pinned) {
+    if (TIP.btn !== btn) hideTip();
+    clearTimeout(TIP.timer);
+    TIP.btn = btn; TIP.pinned = pinned;
+    btn.setAttribute('aria-expanded', 'true');
+    const title = document.createElement('b');
+    title.textContent = btn.dataset.id === 'fmt' ? $('fmt').getAttribute('aria-label') : btn.previousElementSibling.textContent.trim();
+    tip.replaceChildren(title, HELP[btn.dataset.id]());
+    tip.hidden = false;
+    placeTip();
+  }
+  const later = (f, ms) => { clearTimeout(TIP.timer); TIP.timer = setTimeout(f, ms); };
+  function infoButton(id, nameId) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'info'; b.dataset.id = id;
+    b.setAttribute('aria-labelledby', 'infoWord ' + nameId);
+    b.setAttribute('aria-describedby', 'tip');
+    b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="4.8" r="1" fill="currentColor"/><path d="M8 7.4v4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !(TIP.btn === b && TIP.pinned)) later(() => showTip(b, false), 120); });
+    b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !(TIP.btn && TIP.pinned)) later(hideTip, 160); });
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) showTip(b, false); });
+    b.addEventListener('blur', () => { if (TIP.btn === b && !TIP.pinned) hideTip(); });
+    b.addEventListener('click', e => { e.preventDefault(); if (TIP.btn === b && TIP.pinned) hideTip(); else showTip(b, true); });
+    return b;
+  }
+  for (const id of Object.keys(HELP)) {
+    if (id === 'mode') { $('modeCap').append(infoButton(id, 'modeLab')); continue; }
+    if (id === 'fmt') { $('fmtRow').append(infoButton(id, 'fmt')); continue; }
+    const el = $(id), lab = el.labels[0], cap = document.createElement('span'), txt = document.createElement('span');
+    lab.htmlFor = id; // il clic sul nome va al campo, non alla "i"
+    cap.className = 'cap'; txt.id = 'cap-' + id;
+    txt.append(...[...lab.childNodes].filter(n => n !== el && n.textContent.trim()));
+    cap.append(txt, infoButton(id, txt.id));
+    if (el.type === 'checkbox') lab.append(cap); else lab.prepend(cap);
+    el.setAttribute('aria-labelledby', txt.id);
+  }
+  // si può entrare col mouse nel riquadro; si chiude con Esc o toccando altrove
+  tip.addEventListener('pointerenter', () => clearTimeout(TIP.timer));
+  tip.addEventListener('pointerleave', () => { if (!TIP.pinned) later(hideTip, 160); });
+  document.addEventListener('pointerdown', e => { if (TIP.btn && !e.target.closest('#tip, .info')) hideTip(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+  addEventListener('scroll', placeTip, { capture: true, passive: true });
+  addEventListener('resize', placeTip);
 
   $('drive').value = 'hex';
   applyProfile();
