@@ -26,6 +26,10 @@ Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli l
 |---|---|
 | ![Filetti metrico, UNC e trapezoidale](docs/filetti.png) | ![Sei forme di vite con le quattro impronte](docs/teste.png) |
 
+La modalità Avanzata, con la spiegazione di un'impostazione aperta:
+
+![La modalità Avanzata con la spiegazione dell'impronta e una vite Torx](docs/avanzata.png)
+
 ## Usarlo sul proprio computer
 
 Non c'è niente da compilare. Scarica il progetto e apri `index.html` nel browser, oppure avvia un piccolo server:

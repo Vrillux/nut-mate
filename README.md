@@ -26,6 +26,10 @@ Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size
 |---|---|
 | ![ISO metric, UNC and trapezoidal threads](docs/threads.png) | ![Six screw shapes with the four drives](docs/heads.png) |
 
+Advanced mode, with the explanation of a setting open:
+
+![Advanced mode with the Drive explanation open and a Torx screw](docs/advanced.png)
+
 ## Run it on your computer
 
 There is nothing to build. Download the project and open `index.html` in your browser, or start a small server:
