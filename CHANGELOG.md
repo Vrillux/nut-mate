@@ -2,6 +2,18 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 1.2.0
+
+Screws that fold, no glue needed, and three new languages.
+
+### New
+
+- **Foldable screw**: with "Screw in two halves" on, you can now choose how the halves join. The foldable one prints as one piece, head to head, with only the first layer connecting the halves. Fold it closed and screw the nut on: that is what holds it together.
+- The hinge leaves the drive free. If there is no room for it, as on the smallest heads, you get two halves to glue and the page tells you.
+- The gap between the two heads comes from real prints: M8 hex and cylinder head screws with a 0.4 mm nozzle close, take the nut and open again without breaking.
+- **French, Spanish and German**, on top of English and Italian: settings, explanations, warnings and file names. Choose from a menu at the top. The page opens in your browser's language if it is one of the five, otherwise in English.
+- New seed code `PG`, for example `V-M8-L30-ESA-BRU-F4-S-PG`.
+
 ## 1.1.2
 
 Screws that print lying flat.

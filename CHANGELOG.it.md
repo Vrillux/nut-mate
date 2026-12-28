@@ -2,6 +2,18 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 1.2.0
+
+Viti che si piegano, senza colla, e tre lingue in più.
+
+### Nuovo
+
+- **Vite pieghevole**: con "Vite in due metà" attiva ora scegli come si uniscono. La pieghevole esce in un pezzo solo, testa contro testa, e solo il primo strato collega le due metà. La chiudi e avviti il dado: è lui a tenerla insieme.
+- La cerniera lascia libera l'impronta. Se non c'è posto, come sulle teste più piccole, ottieni due metà da incollare e la pagina te lo dice.
+- Lo spazio tra le due teste viene da stampe vere: viti M8 a testa esagonale e cilindrica, con ugello da 0,4 mm, si chiudono, prendono il dado e si riaprono senza rompersi.
+- **Francese, spagnolo e tedesco**, oltre a italiano e inglese: impostazioni, spiegazioni, avvisi e nomi dei file. Si sceglie dal menu in alto. La pagina si apre nella lingua del browser se è una delle cinque, altrimenti in inglese.
+- Nuovo codice `PG` nel seed, per esempio `V-M8-L30-ESA-BRU-F4-S-PG`.
+
 ## 1.1.2
 
 Viti che si stampano sdraiate.

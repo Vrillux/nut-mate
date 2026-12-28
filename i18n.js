@@ -1,8 +1,9 @@
-// Traduzione inglese dell'interfaccia: testo italiano → testo inglese.
+// Traduzione inglese dell'interfaccia: testo italiano → testo inglese. Le altre lingue sono in i18n.fr.js, i18n.es.js e i18n.de.js.
 // {0}, {1}… sono i valori inseriti dal programma; ciò che segue "|" distingue due testi italiani uguali.
 (function (root) {
-  root.I18N_EN = {
+  root.I18N = { en: {
     // intestazione e schede
+    'Lingua': 'Language',
     'Viti, dadi e cuscinetti pronti per la stampa 3D.': 'Screws, nuts and bearings ready for 3D printing.',
     'nut-mate · Generatore di viti, dadi e cuscinetti': 'nut-mate · Screw, nut and bearing generator',
     'Modalità avanzata': 'Advanced mode',
@@ -110,6 +111,14 @@
     'Si stampano sdraiate, senza supporti. Per unirle usa la colla e {0} pezzetti di filamento da 1,75 mm, lunghi {1} mm, nei fori interni.': 'They print lying flat, without supports. To join them, use glue and {0} pieces of 1.75 mm filament, {1} mm long, in the holes inside.',
     'Si stampano sdraiate, senza supporti. Per unirle usa la colla e avvita il dado mentre asciuga, così restano allineate.': 'They print lying flat, without supports. To join them, use glue and screw the nut on while it dries, so they stay aligned.',
     'Le due metà di una vite così piccola sono molto sottili e fragili: da M5 in su vengono meglio.': 'The two halves of a screw this small are very thin and fragile: M5 and larger work better.',
+    'Come si uniscono': 'How they join',
+    'Con colla e filamento': 'With glue and filament',
+    'Pieghevole, senza colla': 'Foldable, no glue',
+    'Si stampa in un pezzo solo, sdraiato e senza supporti. Piegalo sul primo strato finché le metà combaciano, poi avvita il dado: è lui a tenerle chiuse.': 'It prints as one piece, lying flat and without supports. Fold it on the first layer until the halves meet, then screw the nut on: that is what holds them closed.',
+    'Attorno all\'impronta non c\'è posto per la cerniera: restano due metà da incollare.': 'There is no room for the hinge around the drive, so you get two halves to glue.',
+    'Con la colla unisci due metà separate. La pieghevole esce in un pezzo solo: la chiudi e la tiene ferma il dado o il foro filettato, da sola si riapre.': 'With glue you join two separate halves. The foldable one comes out in one piece: close it and the nut or threaded hole holds it shut. On its own it opens again.',
+    'pieghevole': 'foldable',
+    'Vite pieghevole': 'Folding screw',
     'due-meta': 'two-halves',
     'in due metà': 'in two halves',
     'Metà vite {0}': 'Screw half {0}',
@@ -303,5 +312,5 @@
     'L\'incastro è troppo piccolo e gli anelli potrebbero separarsi: serve un cuscinetto più grande o meno gioco.': 'The interlock is too small and the rings could come apart: choose a larger bearing or less clearance.',
     'Servono almeno 3 rulli.': 'At least 3 rollers are needed.',
     'I rulli sono troppi e si toccano: riduci il numero o il diametro.': 'There are too many rollers and they touch: reduce their number or diameter.'
-  };
+  } };
 })(typeof window !== 'undefined' ? window : globalThis);

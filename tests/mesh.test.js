@@ -1,5 +1,5 @@
 // Controlla che ogni pezzo generato sia una mesh chiusa, orientata verso l'esterno e pronta per lo slicer.
-// Uso: node tests/mesh.test.js
+// Uso: node tests/mesh.test.js [metric|unc|unf|tr|bearing]  (senza argomento: tutto; un gruppo alla volta per andare in parallelo)
 const Gen = typeof require === 'function' ? require('../gen.js') : globalThis.Gen;
 const log = typeof console !== 'undefined' ? console.log : print;
 
@@ -23,6 +23,8 @@ function problem({ pos: P, idx: I }) {
   return vol > 0 ? '' : 'facce rovesciate';
 }
 
+const only = typeof process !== 'undefined' ? process.argv[2] : globalThis.ONLY;
+const SYSTEMS = Object.entries(Gen.SYS).filter(([sys]) => !only || only === sys);
 const errors = [];
 let count = 0;
 function check(name, make) {
@@ -30,7 +32,7 @@ function check(name, make) {
   try { const p = problem(make()); if (p) errors.push(`${name}: ${p}`); } catch (e) { errors.push(`${name}: ${e.message}`); }
 }
 
-for (const [sys, S] of Object.entries(Gen.SYS)) for (const row of S.rows) {
+for (const [sys, S] of SYSTEMS) for (const row of S.rows) {
   const base = { ...row, N: 48, form: S.form, starts: row.starts || 1 };
   for (const [g, nozzle] of [[0, 0], [0.1, 0], [0.2, 0.2], [0.3, 0.4], [0.4, 0.6], [0.5, 0.8]])
     check(`${sys} ${row.name} dado, gioco ${g}`, () => Gen.nut({ ...base, g, nozzle, lh: g === 0.2 }));
@@ -49,8 +51,8 @@ for (const [sys, S] of Object.entries(Gen.SYS)) for (const row of S.rows) {
 
 // viti in due metà: ogni metà chiusa, sdraiata sul taglio, senza triangoli sovrapposti sulla faccia piana e con metà del volume
 const volume = ({ pos: P, idx: I }) => { let v = 0; for (let f = 0; f < I.length; f += 3) { const [a, b, c] = [I[f] * 3, I[f + 1] * 3, I[f + 2] * 3]; v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); } return v / 6; };
-let pinned = 0;
-for (const [sys, S] of Object.entries(Gen.SYS)) S.rows.forEach((row, n) => {
+let pinned = 0, folded = 0;
+for (const [sys, S] of SYSTEMS) S.rows.forEach((row, n) => {
   for (const head of ['hex', 'cyl', 'button', 'csk', 'set', 'rod'])
     for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot', 'none']) {
       const [g, nozzle] = [[0, 0], [0.1, 0], [0.2, 0.2], [0.3, 0.4], [0.5, 0.8]][n % 5], L = Math.max(8, row.d * (n % 2 ? 1.5 : 3) + (head === 'csk' ? row.d : 0));
@@ -73,14 +75,39 @@ for (const [sys, S] of Object.entries(Gen.SYS)) S.rows.forEach((row, n) => {
       }));
       const whole = volume(Gen.bolt(p)), sum = volume(s.parts[0]) + volume(s.parts[1]), hole = s.pins ? 2 * s.pins.z.length * (Math.PI * s.pins.r ** 2 * s.pins.depth) : 0;
       if (sum > whole + 1e-3 || sum < (whole - hole) * 0.9 - 1) errors.push(`${name}: volume ${sum.toFixed(1)}, intera ${whole.toFixed(1)}`);
+      // pieghevole: un pezzo solo, metà staccate oltre il primo strato, impronta libera, stesso volume più la cerniera
+      let q;
+      try { q = Gen.splitBolt({ ...p, fold: true }); } catch (e) { errors.push(`${name}, pieghevole: ${e.message}`); continue; }
+      if (!q.hinge) { if (q.parts.length !== 2) errors.push(`${name}: senza cerniera servono due metà`); if (row.d >= 8 && nozzle <= 0.4 && head !== 'set') errors.push(`${name}: manca la cerniera`); continue; }
+      folded++;
+      check(`${name}, pieghevole`, () => {
+        const m = q.parts[0], P = m.pos, I = m.idx, { t, gap, spans } = q.hinge;
+        let low = 1, near = Infinity;
+        for (let k = 0; k < P.length; k += 3) { low = Math.min(low, P[k + 2]); near = Math.min(near, Math.abs(P[k + 1])); }
+        for (let f = 0; f < I.length; f += 3) { // tra le due metà passa solo la striscia
+          const v = [0, 1, 2].map(k => I[f + k] * 3), y = v.map(a => P[a + 1]);
+          if (Math.min(...y) < 0 && Math.max(...y) > 0 && v.some(a => P[a + 2] > t + 1e-6)) throw new Error('le metà si toccano sopra il primo strato');
+        }
+        const root = Array.from({ length: P.length / 3 }, (_, k) => k), find = a => { while (root[a] !== a) a = root[a] = root[root[a]]; return a; };
+        for (let f = 0; f < I.length; f += 3) { root[find(I[f])] = find(I[f + 1]); root[find(I[f + 1])] = find(I[f + 2]); }
+        if (new Set(Array.from(I, find)).size !== 1) throw new Error('la superficie non è una sola');
+        if (low !== 0) throw new Error(`non appoggia sul piano (${low})`);
+        if (Math.abs(near - gap / 2) > 1e-4) throw new Error(`metà distanti ${2 * near} invece di ${gap}`);
+        if (q.parts.length !== 1) throw new Error('non è un pezzo solo');
+        if (head !== 'hex' && head !== 'rod' && drive !== 'none' && !(spans.length === 2 && spans[1][0] > 0.2)) throw new Error('la cerniera copre l\'impronta');
+        const strip = spans.reduce((v, [a, b]) => v + (b - a) * t * gap, 0), v = volume(m);
+        if (v > (whole + strip) * (1 + 1e-6) + 1e-3 || v < whole * 0.9 - 1) throw new Error(`volume ${v.toFixed(1)}, intera ${whole.toFixed(1)}`);
+        return m;
+      });
     }
 });
-if (pinned < 200) errors.push(`solo ${pinned} viti con gli spinotti`);
+if (!only && pinned < 200) errors.push(`solo ${pinned} viti con gli spinotti`);
+if (!only && folded < 300) errors.push(`solo ${folded} viti pieghevoli`);
 
 // cuscinetti e boccole: ogni solido chiuso, pezzi separati, rulli prigionieri
 const PRINT = [[0.2, 0.15, 0.2], [0.3, 0.2, 0.4], [0.3, 0.25, 0.4], [0.3, 0.3, 0.4], [0.4, 0.35, 0.6], [0.5, 0.45, 0.8], [0.1, 0.2, 0], [0, 0.1, 0]];
 let made = 0;
-for (const [kind, rows] of Object.entries(Gen.BEARINGS)) for (const row of rows) for (const [g, c, nozzle] of PRINT) {
+for (const [kind, rows] of only && only !== 'bearing' ? [] : Object.entries(Gen.BEARINGS)) for (const row of rows) for (const [g, c, nozzle] of PRINT) {
   const p = { ...row, kind, g, c, nozzle, N: 48 }, name = `${kind} ${row.name}, ugello ${nozzle}, gioco ${g}`;
   if (kind === 'roller') { p.rd = Gen.rollerSize(p); p.n = Gen.maxRollers(p); }
   if (Gen.checkBearing(p).length) { if (nozzle <= 0.4 && row.D > 16 && (kind !== 'roller' || (row.D - row.b > 11 && c <= 0.25))) errors.push(`${name}: misura rifiutata`); continue; }
@@ -125,7 +152,7 @@ const ref = [[[0, 11.62], [0.5, 11.12], [0.94, 11.12], [2, 10.06], [3, 10.06], [
 const c6803 = Gen.bearingParts({ kind: 'classic', b: 17, D: 26, B: 5, g: 0, o: 0.1, c: 0.3, nozzle: 0.4, N: 48 });
 [c6803[0].inner, c6803[1].outer].forEach((pts, i) => pts.forEach((q, j) => { const d = Math.hypot(q[0] - ref[i][j][0], q[1] - ref[i][j][1]); if (d > 0.005) errors.push(`6803 classico: punto ${i}.${j} diverso di ${d.toFixed(3)} mm`); }));
 if (Math.abs(c6803[0].outer[1][1] - 13.05) > 1e-9 || Math.abs(c6803[1].inner[1][1] - 8.5) > 1e-9) errors.push('6803 classico: foro o esterno errati');
-if (made < 220) errors.push(`solo ${made} cuscinetti generati`);
+if ((!only || only === 'bearing') && made < 220) errors.push(`solo ${made} cuscinetti generati`);
 
 // dimensioni di un pezzo noto e formato del file
 const m8 = Gen.SYS.metric.rows.find(r => r.name === 'M8');

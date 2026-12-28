@@ -2,11 +2,11 @@
 
 [English](README.md) · **Italiano**
 
-Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Funziona nel browser, senza installare nulla.
+Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Funziona nel browser, senza installare nulla, in italiano, inglese, francese, spagnolo e tedesco.
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.1.2](CHANGELOG.it.md)
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.2.0](CHANGELOG.it.md)
 
 ## Cosa fa
 
@@ -15,13 +15,13 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 - **Impronte**: brugola, Torx, croce e taglio.
 - **Cuscinetti**: classici e a rulli, stampati già montati, e boccole lisce. Misure dal 623 al 6806, oppure le tue.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
-- **Viti in due metà**: divise per il lungo e stampate sdraiate, così gli strati corrono lungo la vite ed è più difficile spezzarla.
+- **Viti in due metà**: divise per il lungo e stampate sdraiate, così gli strati corrono lungo la vite ed è più difficile spezzarla. Due metà da incollare, oppure una **vite pieghevole** che esce in un pezzo solo: la chiudi e il dado la tiene insieme.
 - **Kit**: vite, dado e rondella in un solo file.
 - **Tre formati**: STL e 3MF per gli slicer, STEP per i CAD. Lo STEP contiene superfici vere (piani, cilindri, fianchi elicoidali) invece di triangoli, quindi si può misurare e modificare.
 - **Avvisi** quando il passo è troppo fine o il filetto fa poca presa.
 - **Due modalità**: Standard con l'essenziale, Avanzata per cambiare ogni misura.
 - **Spiegazioni integrate**: la «i» accanto a ogni impostazione dice a cosa serve.
-- **Italiano e inglese**, con un pulsante per cambiare lingua.
+- **Cinque lingue**: impostazioni, spiegazioni, avvisi e nomi dei file sono tutti tradotti. La pagina si apre nella lingua del browser e la cambi dal menu in alto.
 - **Seed**: un codice leggibile che riproduce la configurazione esatta.
 
 | Filetti | Teste e impronte |
@@ -89,14 +89,14 @@ V-M8-L30-CIL-BRU-F4-S
 └ pezzo: vite
 ```
 
-Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado alto 7 mm. Un cuscinetto ha un seed più corto: `C-608-RUL-F4-S` è un 608 a rulli per ugello da 0,4 mm. Per caricare un seed basta incollarlo nella sezione "Importa / esporta". I seed sono uguali in italiano e in inglese.
+Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado alto 7 mm. Un cuscinetto ha un seed più corto: `C-608-RUL-F4-S` è un 608 a rulli per ugello da 0,4 mm. Per caricare un seed basta incollarlo nella sezione "Importa / esporta". I seed sono uguali in tutte le lingue.
 
 ## Com'è fatto
 
 | File | Contenuto |
 |---|---|
 | `index.html` | interfaccia, anteprima 3D e seed |
-| `i18n.js` | testi in inglese |
+| `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | testi in inglese, francese, spagnolo e tedesco. Se trovi una traduzione da migliorare, dimmelo o correggila lì |
 | `gen.js` | tabelle delle misure e geometria, senza dipendenze |
 | `export.js` | esportazione 3MF e STEP, senza dipendenze |
 | `tests/` | controlli su mesh, esportazioni e traduzioni |
@@ -129,9 +129,9 @@ npm test
 
 - I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima il [piatto di prova](#prima-prova-la-tua-stampante).
 - I cuscinetti sono per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.
-- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M6, M8 e TR8 con i loro dadi e una vite M8 in due metà. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
+- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà e due viti M8 pieghevoli (testa esagonale e cilindrica). Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
 - Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
-- Le viti in due metà vanno incollate. Da circa M6 in su hanno anche i fori per spinotti di filamento da 1,75 mm, che tengono allineate le metà. Lo STEP contiene sempre la vite intera.
+- Le metà da incollare hanno, da circa M6 in su, i fori per spinotti di filamento da 1,75 mm, che tengono allineate le metà. Le viti pieghevoli non vogliono colla, ma le tiene chiuse solo il dado o un foro filettato. Se lo slicer mette la cucitura nello spazio tra le due teste, bloccala lì con il pennello delle cuciture, così le metà non si attaccano. Lo STEP contiene sempre la vite intera.
 - Lo STEP richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
 - I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.
 

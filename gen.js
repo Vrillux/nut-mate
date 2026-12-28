@@ -454,25 +454,54 @@
       }
     }
   }
+  // Cerniera della vite pieghevole: le metà stanno testa contro testa e le unisce solo il primo strato (spessore t, lunghezza gap).
+  // Spazi provati in stampa (M8, ugello 0,4): 0,6 mm con la striscia larga quanto la testa, 0,8 mm con le due strisce ai lati dell'impronta.
+  // Con la striscia larga, 0,8 e 1,2 mm non si chiudono abbastanza da avvitare il dado. Gli altri ugelli sono in proporzione.
+  const foldSize = (p, sides) => ({ t: Math.max(0.2, (p.nozzle || 0) / 2), gap: p.foldGap || Math.max(0.6, (sides ? 20 : 15) * (p.nozzle || 0.4) / 10) });
   // Le due metà già sdraiate sul piano di taglio (z = 0), con l'asse della vite lungo Y. w: larghezza massima.
+  // p.fold: un pezzo solo da piegare, invece di due da incollare. Se attorno all'impronta non c'è posto per la cerniera restano due metà da incollare (hinge null).
   function splitBolt(p) {
-    const { rings, np } = boltRings(p), N = p.N, M = rings.length, n = N / 2, H = rings[M - 1].z, pins = splitPins(p);
+    const { rings, np } = boltRings(p), N = p.N, M = rings.length, n = N / 2, H = rings[M - 1].z, pins = p.fold ? null : splitPins(p);
+    const { t: ht, gap } = foldSize(p, np > 0);
     const at = (g, j) => g.t ? g.t[j % N] : TAU * (j % N) / N, exact = j => rings.every(g => Math.abs(at(g, j) - TAU * j / N) < 1e-9);
     // il taglio passa dove ogni anello ha un punto: a 0°, oppure a 45° o 90° se lì ci sono gli spigoli dell'impronta
-    const j0 = [0, N / 8, N / 4].find(j => exact(j) && exact(j + n));
+    let j0 = [0, N / 8, N / 4].find(j => exact(j) && exact(j + n));
     if (j0 === undefined) throw new Error('taglio non allineato');
     // Bordo del taglio rientrato: è il primo strato, e schiacciandosi sporgerebbe dal filetto (solo FDM)
     const e = p.nozzle > 0 ? Math.min(0.2, 0.04 * p.d) : 0;
-    const inset = (h, k) => {
-      const j = j0 + h * n + k; // campione sul taglio
+    const inset = (h, k, from = j0) => {
+      const j = from + h * n + k; // campione sul taglio
       if (!np) return () => e;
       const wall = Math.min(...rings.slice(np).filter(g => g.z <= p.dt + 1e-9).map(g => g.r[j % N])) - Math.max(...rings.slice(0, np).map(g => g.r[j % N]));
       const thin = Math.max(0, Math.min(e, (wall - 0.4) / 2)); // attorno all'impronta non assottiglia la parete
       return i => i < np ? -thin : rings[i].z <= p.dt + 1e-9 ? thin : e;
     };
+    // Posto per la cerniera con il taglio in j: dall'impronta al bordo, senza coprire il foro per l'utensile. null se è troppo poco.
+    const hinge = j => {
+      let out = Infinity, inn = 0;
+      for (const h of [0, 1]) for (const k of [0, n]) {
+        const s = j + h * n + k, dir = k ? -1 : 1;
+        let last;
+        out = Math.min(out, rings[np].r[s % N] - inset(h, k, j)(np) - 0.1);
+        if (np) for (let q = 0; q < N / 4; q++) {
+          const g = rings[np - 1], i = (s + dir * q + N) % N, a = q * TAU / N;
+          const y = g.r[i] * Math.sin(a), x = g.r[i] * Math.cos(a) + (q ? 0 : e), top = !q || y <= ht ? 1 : (ht - last[1]) / (y - last[1]); // fino allo spessore della striscia
+          inn = Math.max(inn, (q ? last[0] + (x - last[0]) * top : x) + 0.1);
+          if (top < 1) break;
+          last = [x, y];
+        }
+      }
+      return out - inn >= Math.max(0.8, 2 * (p.nozzle || 0)) / (np ? 1 : 2) ? [inn, out] : null;
+    };
+    let room = null;
+    if (p.fold) for (let j = 0; j < n; j++) { // il taglio che lascia la cerniera più larga
+      const q = exact(j) && exact(j + n) && hinge(j);
+      if (q && (!room || q[1] - q[0] > room[1] - room[0] + 1e-6)) { room = q; j0 = j; }
+    }
+    if (p.fold && !room) return { ...splitBolt({ ...p, fold: false }), hinge: null };
     let w = 0;
     const half = h => {
-      const s = j0 + h * n, pos = [], idx = [], W = n + 1, cut = [inset(h, 0), inset(h, n)], y0 = H / 2;
+      const s = j0 + h * n, pos = [], idx = [], W = n + 1, cut = [inset(h, 0), inset(h, n)], y0 = p.fold ? -gap / 2 : H / 2;
       const add = (x, z, up) => { pos.push(x, y0 - z, up); w = Math.max(w, Math.abs(x)); return pos.length / 3 - 1; };
       const tri = (a, b, c) => idx.push(a, b, c);
       rings.forEach((g, i) => {
@@ -483,12 +512,12 @@
           else { const a = at(g, s + j) - TAU * s / N; add(r * Math.cos(a), g.z, r * Math.sin(a)); }
         }
       });
-      for (let i = 0; i + 1 < M; i++) for (let j = 0; j < n; j++) {
+      for (let i = 0; i + 1 < M; i++) if (!room || i !== np - 1) for (let j = 0; j < n; j++) {
         const a = i * W + j, b = a + 1, d = a + W, c = d + 1;
         tri(a, b, c); tri(a, c, d);
       }
       const c0 = add(0, rings[0].z, 0), c1 = add(0, H, 0), o = (M - 1) * W;
-      for (let j = 0; j < n; j++) { tri(c0, j + 1, j); tri(o + j, o + j + 1, c1); }
+      for (let j = 0; j < n; j++) { if (!room || np) tri(c0, j + 1, j); tri(o + j, o + j + 1, c1); }
       // faccia del taglio: bordo esterno da una parte, impronta, asse e fori dall'altra
       const K = 24, holes = (pins ? pins.z : []).map(z => {
         const ring = (r, up) => Array.from({ length: K }, (_, k) => { const a = TAU * k / K - Math.PI / 2; return add(k % (K / 2) ? r * Math.cos(a) : 0, z + r * Math.sin(a), up); });
@@ -510,11 +539,68 @@
         inn.push(pt(c1));
         monotone(out, inn, side ? (a, b, c) => tri(b, a, c) : tri);
       }
+      if (room) {
+        // incastro della cerniera nella faccia della testa: estremi della striscia sul piano (quota 0) e al suo spessore
+        const [inn, out] = room, at = (i, j) => { const v = i * W + j; return [pos[3 * v], pos[3 * v + 2], v]; };
+        const notch = (np ? [-out, -inn, inn, out] : [-out, out]).map(x => [add(x, 0, 0), add(x, 0, ht)]);
+        const face = Array.from({ length: n + 1 }, (_, j) => at(np, j)), put = (v, up) => face.push([pos[3 * v[up]], up * ht, v[up]]);
+        const strip = (a, b) => { put(a, 0); put(a, 1); put(b, 1); put(b, 0); };
+        strip(notch[0], notch[1]);
+        if (np) { for (let j = n; j >= 0; j--) face.push(at(np - 1, j)); strip(notch[2], notch[3]); }
+        earclip(face, (a, b, c) => tri(a, c, b));
+        // lo stesso bordo, visto dal piano di taglio: il triangolo che lo tocca si divide sui punti nuovi
+        for (const side of [0, 1]) {
+          const col = side ? n : 0, a = np * W + col, b = np ? (np - 1) * W + col : c0;
+          const mid = (side ? (np ? [notch[0], notch[1]] : [notch[0]]) : (np ? [notch[3], notch[2]] : [notch[1]])).map(v => v[0]);
+          for (let f = 0; ; f += 3) {
+            if (f >= idx.length) throw new Error('bordo della cerniera non trovato');
+            const T = idx.slice(f, f + 3), k = [0, 1, 2].find(k => (T[k] === a && T[(k + 1) % 3] === b) || (T[k] === b && T[(k + 1) % 3] === a));
+            if (k === undefined) continue;
+            const line = [a, ...mid, b], top = T[(k + 2) % 3];
+            if (T[k] === b) line.reverse();
+            idx.splice(f, 3);
+            for (let q = 0; q + 1 < line.length; q++) tri(line[q], line[q + 1], top);
+            break;
+          }
+        }
+        if (h) for (let i = 0; i < pos.length; i += 3) { pos[i] = -pos[i]; pos[i + 1] = -pos[i + 1]; } // girata: testa contro testa
+        return { pos, idx, notch, axis: c0 };
+      }
       const g = { pos: Float32Array.from(pos), idx: Uint32Array.from(idx) };
       return p.lh ? mirror(g) : g;
     };
     const parts = [half(0), half(1)];
-    return { parts, w: 2 * w, pins };
+    if (!p.fold) return { parts, w: 2 * w, pins };
+    // striscia tra i due incastri: usa gli stessi vertici delle metà, così la vite resta una superficie sola anche per lo slicer
+    const [A, B] = parts, shift = A.pos.length / 3, idx = [...A.idx, ...Array.from(B.idx, v => v + shift)], tri = (a, b, c) => idx.push(a, b, c);
+    const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+    // notch: [quota 0, quota t] per ogni estremo della striscia, da -x a +x; nella seconda metà, girata, l'ordine è opposto
+    const a = A.notch, b = B.notch.map(v => v.map(q => q + shift)).reverse(), ca = A.axis, cb = B.axis + shift;
+    for (let k = 0; k < a.length; k += 2) {
+      const [l0, l1] = a[k], [r0, r1] = a[k + 1], [L0, L1] = b[k], [R0, R1] = b[k + 1];
+      quad(l1, r1, R1, L1); quad(l0, l1, L1, L0); quad(r0, R0, R1, r1);
+      if (np) quad(l0, L0, R0, r0); else { quad(l0, L0, cb, ca); quad(ca, cb, R0, r0); }
+    }
+    const g = { pos: Float32Array.from([...A.pos, ...B.pos]), idx: Uint32Array.from(idx) }, [inn, out] = room;
+    return { parts: [p.lh ? mirror(g) : g], w: 2 * w, pins, hinge: { t: ht, gap, spans: np ? [[-out, -inn], [inn, out]] : [[-out, out]] } };
+  }
+  // Triangoli di un poligono semplice in senso antiorario, un'orecchia alla volta. V: [x, y, indice]
+  function earclip(V, tri) {
+    const area = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    V = V.slice();
+    while (V.length > 3) {
+      let best = -1, score = -1;
+      for (let i = 0; i < V.length; i++) {
+        const a = V[(i + V.length - 1) % V.length], b = V[i], c = V[(i + 1) % V.length], k = area(a, b, c);
+        if (k < 1e-9 || V.some(q => q !== a && q !== b && q !== c && area(a, b, q) >= -1e-12 && area(b, c, q) >= -1e-12 && area(c, a, q) >= -1e-12)) continue;
+        const long = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(a[0] - c[0], a[1] - c[1]));
+        if (k / long ** 2 > score) { score = k / long ** 2; best = i; } // prima i triangoli meno sottili
+      }
+      if (best < 0) throw new Error('faccia della cerniera non valida');
+      tri(V[(best + V.length - 1) % V.length][2], V[best][2], V[(best + 1) % V.length][2]);
+      V.splice(best, 1);
+    }
+    tri(V[0][2], V[1][2], V[2][2]);
   }
 
   // Dado esagonale (ISO 4032): smussi a 30° su entrambe le facce, svasatura a 90° del foro.
