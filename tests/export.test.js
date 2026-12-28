@@ -1,16 +1,16 @@
 // Controlla le esportazioni STEP e 3MF: ogni solido STEP deve essere chiuso (step() si ferma se non lo è).
-// Uso: node tests/export.test.js [metric|unc|unf|tr]
+// Uso: node tests/export.test.js [metric|unc|unf|tr|bearing]
 const Gen = typeof require === 'function' ? require('../export.js') : globalThis.Gen;
 const log = typeof console !== 'undefined' ? console.log : print;
 const only = typeof process !== 'undefined' ? process.argv[2] : globalThis.ONLY;
 
 const errors = [];
 let count = 0;
-function check(name, parts) {
+function check(name, parts, solids = parts.length) {
   count++;
   try {
     const s = Gen.step(parts, name);
-    if ((s.match(/MANIFOLD_SOLID_BREP/g) || []).length !== parts.length) throw new Error('numero di solidi errato');
+    if ((s.match(/MANIFOLD_SOLID_BREP/g) || []).length !== solids) throw new Error('numero di solidi errato');
     if (/NaN|Infinity|undefined/.test(s)) throw new Error('numeri non validi');
     if (globalThis.SAVE) globalThis.SAVE(name, s, parts);
   } catch (e) { errors.push(`${name}: ${e.message}`); }
@@ -25,10 +25,16 @@ for (const [sys, S] of Object.entries(Gen.SYS)) if (!only || only === sys) S.row
     for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot']) {
       const g = [0, 0.1, 0.3][(n + i) % 3], h = Gen.headDefaults(row, head, drive, g, S.form);
       const L = Math.round(Math.max(8, row.d * 2.2 + (head === 'csk' ? row.d : 0)) * 10) / 10, b = n % 3 ? row.d * 1.3 : L;
-      check(`${sys} ${row.name} ${head} ${drive}`, [{ kind: 'bolt', p: { ...base, g, L, b, head, drive, lh, ...h } }]);
+      check(`${sys} ${row.name} ${head} ${drive}`, [{ kind: 'bolt', p: { ...base, g, nozzle: g === 0.3 ? 0.4 : 0, L, b, head, drive, lh, ...h } }]);
     }
   });
 });
+
+if (!only || only === 'bearing') for (const [kind, rows] of Object.entries(Gen.BEARINGS)) for (const row of rows) for (const [g, c, nozzle] of [[0.2, 0.15, 0.2], [0.3, 0.2, 0.4], [0.3, 0.3, 0.4], [0, 0.1, 0]]) {
+  const p = { ...row, kind, g, c, nozzle, N: 48 };
+  if (kind === 'roller') { p.rd = Gen.rollerSize(p); p.n = Gen.maxRollers(p); }
+  if (!Gen.checkBearing(p).length) check(`${kind} ${row.name} ${g}`, [{ kind: 'bearing', p }], { bush: 1, classic: 2 }[kind] || p.n + 2);
+}
 
 async function test3mf() {
   const m8 = Gen.SYS.metric.rows.find(r => r.name === 'M8'), base = { ...m8, N: 48, g: 0.3, form: 'iso', starts: 1 };

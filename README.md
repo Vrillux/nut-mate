@@ -2,17 +2,18 @@
 
 **English** · [Italiano](README.it.md)
 
-Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size, check the part and download it as STL, 3MF or STEP. It runs in the browser, with nothing to install.
+Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Choose a size, check the part and download it as STL, 3MF or STEP. It runs in the browser, with nothing to install.
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
-**[Try the demo](https://vrillux.github.io/nut-mate/)**
+**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.1](CHANGELOG.md)
 
 ## What it does
 
 - **True helical threads**: ISO metric (M2–M30), UNC and UNF (#4 to 1"), trapezoidal (TR8–TR40). Left-handed and multi-start too.
 - **Heads**: hex, cylinder, button, countersunk. Plus set screws and threaded rods.
 - **Drives**: hex socket, Torx, Phillips and slot.
+- **Bearings**: classic and roller, printed already assembled, plus plain bushings. Sizes from 623 to 6806, or your own.
 - **Print profiles**: 0.2 / 0.4 / 0.6 / 0.8 mm nozzles and resin, each with its own clearance. With FDM profiles the nut shape adapts to printing too.
 - **Kits**: screw, nut and washer in a single file.
 - **Three formats**: STL and 3MF for slicers, STEP for CAD. STEP files contain real surfaces (planes, cylinders, helical flanks) instead of triangles, so you can measure and edit them.
@@ -29,6 +30,38 @@ Generator of 3D-printable screws, nuts, washers and threaded rods. Choose a size
 Advanced mode, with the explanation of a setting open:
 
 ![Advanced mode with the Drive explanation open and a Torx screw](docs/advanced.png)
+
+## Bearings
+
+![Classic bearing, roller bearing and plain bushing; the first two are cut open to show the inside](docs/bearings.png)
+
+They print flat, in one piece and without supports. When the print is done, turn the inner ring gently until it comes free. The rings are cut open only in the picture.
+
+| Type | How it works | Sizes with a 0.4 mm nozzle | Clearance with a 0.4 mm nozzle |
+|---|---|---|---|
+| Classic | two interlocking rings that slide | 20, from 623 to 6806 | 0.30 mm |
+| Roller | captive rollers between two rings | 14, from 625 to 6806 | 0.20 mm |
+| Plain bushing | a smooth ring for a shaft | 12, bores from 3 to 30 mm | 0.30 mm in the bore |
+
+![The Bearing tab with a 608 roller bearing](docs/bearing-tab.png)
+
+## Test your printer first
+
+[testbenchmark.3mf](testbenchmark.3mf) is a plate for finding the clearance that suits your printer. It is made for a 0.4 mm nozzle, takes up about 100 × 94 mm and prints in roughly an hour and a half. It has no printer or filament in it: open it and choose yours.
+
+The notches on the side tell the parts apart. Two notches is always the value nut-mate suggests.
+
+| Parts | 1 notch | 2 notches | 3 notches |
+|---|---|---|---|
+| 608 classic bearing | 0.25 mm | 0.30 mm | 0.35 mm |
+| 608 roller bearing | 0.15 mm | 0.20 mm | 0.25 mm |
+| M8 × 16 screw and nut | 0.2 mm | 0.3 mm | 0.4 mm |
+
+There is also an M5 screw with its nut, unmarked, at 0.3 mm: it checks the finer thread and whether a 3 mm hex key goes into the head.
+
+Pair each screw with the nut that has the same number of notches. Choose the smallest clearance that turns freely without wobbling, then enter it in Advanced mode: it is called Thread clearance for screws and nuts, Running clearance for bearings.
+
+In OrcaSlicer each part keeps its own settings: 3 walls, 100% infill, no supports, and 0.12 mm layers for the bearings. In other slicers, check them and set them by hand if needed.
 
 ## Run it on your computer
 
@@ -57,14 +90,15 @@ V-M8-L30-CIL-BRU-F4-S
 
 | Setting | Tags |
 |---|---|
-| Part | `V` screw · `T` screw, Head tab open · `D` nut · `R` washer |
+| Part | `V` screw · `T` screw, Head tab open · `D` nut · `R` washer · `C` bearing |
 | Head | `ESA` hex · `CIL` cylinder · `BOM` button · `SVA` countersunk · `GRA` set screw · `BAR` threaded rod |
 | Drive | `BRU` hex socket · `TRX` Torx · `CRO` Phillips · `TAG` slot · `NOI` none |
+| Bearing | `CLA` classic · `RUL` roller · `BOC` plain bushing |
 | Profile | `F2` `F4` `F6` `F8` nozzle · `RES` resin · `NOM` nominal · `PER` custom |
 | Mode | `S` Standard · `A` Advanced |
 | Options | `SX` left-handed · `TF` fully threaded · `KD` with nut · `KR` with washer |
 
-Dimensions changed by hand are added at the end: `hd7`, for example, is a 7 mm high nut. To load a seed, paste it in the "Import / export" section.
+Dimensions changed by hand are added at the end: `hd7`, for example, is a 7 mm high nut. A bearing has a shorter seed: `C-608-RUL-F4-S` is a 608 roller bearing for a 0.4 mm nozzle. To load a seed, paste it in the "Import / export" section.
 
 ## How it is made
 
@@ -102,7 +136,9 @@ npm test
 
 ## Limits
 
-- Profile clearances are starting values: they vary with printer and material. Print a test screw and nut first.
+- Profile clearances are starting values: they vary with printer and material. Print the [test plate](#test-your-printer-first) first.
+- Bearings are for slow rotation and light loads, not for motors or safety parts.
+- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic and M4, M6, M8 and TR8 screws with their nuts. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
 - Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws.
 - STEP needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.
 - Printed parts do not replace metal fasteners where there are loads or safety risks.

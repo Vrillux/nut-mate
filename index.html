@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>nut-mate · Generatore di viti e dadi</title>
-<meta name="description" content="Generatore gratuito di viti, dadi e rondelle da stampare in 3D. Free generator of 3D-printable screws, nuts and washers.">
+<title>nut-mate · Generatore di viti, dadi e cuscinetti</title>
+<meta name="description" content="Generatore gratuito di viti, dadi, rondelle e cuscinetti da stampare in 3D. Free generator of 3D-printable screws, nuts, washers and bearings.">
 <meta property="og:title" content="nut-mate">
-<meta property="og:description" content="Viti e dadi da stampare in 3D, in STL, 3MF e STEP. 3D-printable screws and nuts, as STL, 3MF and STEP.">
+<meta property="og:description" content="Viti, dadi e cuscinetti da stampare in 3D, in STL, 3MF e STEP. 3D-printable screws, nuts and bearings, as STL, 3MF and STEP.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
@@ -56,7 +56,7 @@ h1{font:400 34px/1.05 "Libre Caslon Text",Georgia,serif;margin:0;letter-spacing:
 .fmtrow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
 
 /* schede del pezzo */
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin-top:-6px}
+.seg{display:grid;grid-template-columns:repeat(5,auto);border-bottom:1px solid var(--line);margin-top:-6px}
 .seg button{height:44px;border:0;background:none;color:var(--mut);font:500 15px Inter,sans-serif;cursor:pointer;padding:0;box-shadow:inset 0 -2px 0 transparent;transition:color .15s,box-shadow .15s}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--acc)}
@@ -144,7 +144,7 @@ header{position:relative}
   <header>
     <h1>nut-mate</h1>
     <button id="lang" type="button"></button>
-    <p class="sub">Bulloneria filettata pronta per la stampa 3D.</p>
+    <p class="sub">Viti, dadi e cuscinetti pronti per la stampa 3D.</p>
     <div class="cap modecap" id="modeCap"><span id="modeLab">Modalità</span></div>
     <button id="mode" class="sw" type="button" role="switch" aria-checked="false" aria-label="Modalità avanzata"><span>Standard<small>Solo l'essenziale</small></span><span>Avanzata<small>Tutte le misure</small></span></button>
     <p class="msg" id="modeHint" aria-live="polite" hidden></p>
@@ -155,9 +155,53 @@ header{position:relative}
     <button id="t-head" type="button" role="tab" aria-pressed="false">Testa</button>
     <button id="t-nut" type="button" role="tab" aria-pressed="false">Dado</button>
     <button id="t-washer" type="button" role="tab" aria-pressed="false">Rondella</button>
+    <button id="t-bearing" type="button" role="tab" aria-pressed="false">Cuscinetto</button>
   </div>
 
-  <fieldset>
+  <fieldset data-show="bearing">
+    <legend>Cuscinetto</legend>
+    <label class="full">Tipo
+      <select id="bt">
+        <option value="classic">Classico, due anelli incastrati</option>
+        <option value="roller">A rulli, si stampa già montato</option>
+        <option value="bush">Boccola liscia</option>
+      </select>
+    </label>
+    <label class="full">Misura cuscinetto
+      <select id="bs"></select>
+    </label>
+    <label class="adv">Foro (mm)
+      <input id="bb" type="number" min="1" max="200" step="0.1" inputmode="decimal">
+    </label>
+    <label class="adv">Diametro esterno (mm)
+      <input id="bD" type="number" min="2" max="300" step="0.1" inputmode="decimal">
+    </label>
+    <label class="adv">Larghezza (mm)
+      <input id="bB" type="number" min="1" max="200" step="0.1" inputmode="decimal">
+    </label>
+    <label class="adv" data-show="classic roller">Gioco tra le parti (mm)
+      <input id="rc" type="number" min="0.05" max="2" step="0.05" inputmode="decimal">
+    </label>
+    <label class="adv">Gioco foro (mm)
+      <input id="bf" type="number" min="0" max="2" step="0.05" inputmode="decimal">
+    </label>
+    <label class="adv">Maggiorazione esterna (mm)
+      <input id="bo" type="number" min="0" max="2" step="0.05" inputmode="decimal">
+    </label>
+    <p class="msg full" id="bearHint"></p>
+  </fieldset>
+
+  <fieldset class="adv" data-show="roller">
+    <legend>Rulli</legend>
+    <label>Diametro rulli (mm)
+      <input id="rd" type="number" min="0.5" max="100" step="0.01" inputmode="decimal">
+    </label>
+    <label>Numero di rulli
+      <input id="rn" type="number" min="3" max="200" step="1" inputmode="numeric">
+    </label>
+  </fieldset>
+
+  <fieldset data-show="bolt head nut washer">
     <legend id="sizeLeg">Filettatura</legend>
     <label class="full">Sistema
       <select id="sys">
@@ -291,13 +335,13 @@ header{position:relative}
         <option value="custom">Personalizzato</option>
       </select>
     </label>
-    <label class="adv">Gioco filetto (mm)
+    <label class="adv" data-show="bolt head nut washer">Gioco filetto (mm)
       <input id="g" type="number" min="0" max="2" step="0.05" inputmode="decimal">
     </label>
     <p class="msg full" id="profHint"></p>
   </fieldset>
 
-  <fieldset class="adv" data-show="bolt head nut">
+  <fieldset class="adv" data-show="bolt head nut bearing">
     <label class="full">Qualità mesh
       <select id="q">
         <option value="48">Standard: 48 segmenti</option>
@@ -374,7 +418,7 @@ header{position:relative}
   function fixedTexts() {
     for (const [it, put] of FIXED) put(t(it));
     document.documentElement.lang = lang;
-    document.title = t('nut-mate · Generatore di viti e dadi');
+    document.title = t('nut-mate · Generatore di viti, dadi e cuscinetti');
     $('lang').textContent = lang === 'it' ? 'English' : 'Italiano';
     $('lang').lang = lang === 'it' ? 'en' : 'it';
   }
@@ -385,7 +429,7 @@ header{position:relative}
     hideTip();
     store('nut-mate-lang', lang);
     fixedTexts();
-    fillSizes(); fillPitch(); $('pitchSel').value = pitch; fillTools($('tool').value);
+    fillSizes(); fillBearSizes(); fillPitch(); $('pitchSel').value = pitch; fillTools($('tool').value);
     modeUI(S.adv); dlLabel();
     seedMsg(t(SEED_HELP));
     regen();
@@ -478,6 +522,37 @@ header{position:relative}
     fillAll();
   }
 
+  // --- cuscinetti ---
+  const BEAR = () => Gen.BEARINGS[$('bt').value];
+  const DEF_BEAR = { classic: '608', roller: '608', bush: '8×12×10' };
+  const bearLabel = (kind, x) => kind !== 'bush' ? `${x.name} · ${fmt(x.b)} × ${fmt(x.D)} × ${fmt(x.B)} mm` : `${fmt(x.b)} × ${fmt(x.D)} × ${fmt(x.B)} mm`;
+  function fillBearSizes(sel) {
+    const v = sel || $('bs').value, kind = $('bt').value, rows = BEAR();
+    $('bs').innerHTML = rows.map(x => `<option value="${x.name}">${bearLabel(kind, x)}</option>`).join('') + (S.adv ? `<option value="custom">${t('Personalizzata')}</option>` : '');
+    $('bs').value = rows.some(x => x.name === v) || (v === 'custom' && S.adv) ? v : DEF_BEAR[kind];
+  }
+  function bearParams() {
+    const pr = PROFILES[$('prof').value];
+    return { part: 'bearing', kind: $('bt').value, b: num('bb'), D: num('bD'), B: num('bB'), rd: num('rd'), n: num('rn'), c: num('rc'),
+      g: Math.max(0, num('bf') || 0), o: Math.max(0, num('bo') || 0), nozzle: pr ? pr.w : 0.4, N: +$('q').value };
+  }
+  // giochi proposti: il classico usa foro nominale ed esterno +0,1 mm, come il pezzo collaudato, e più gioco tra gli anelli:
+  // strisciano su tutto il giro e basta poco per saldarli. Con ugello da 0,4 i valori scelti sono quelli che girano
+  // meglio nelle prove di stampa: 0,30 per il classico, 0,20 per i rulli (cr).
+  // Nel tipo a rulli l'albero deve restare fermo nel foro, nella boccola deve girare.
+  const bearFit = (kind, prof) => {
+    const pr = PROFILES[prof] || { g: 0.3, c: 0.25, cr: 0.2 }, cad = prof === 'none';
+    return { rc: kind === 'classic' && !cad ? Math.round((pr.c + 0.05) * 100) / 100 : kind === 'roller' && pr.cr || pr.c, bf: cad || kind === 'classic' ? 0 : kind === 'roller' ? 0.1 : pr.g, bo: kind !== 'roller' && !cad ? 0.1 : 0 };
+  };
+  function fillFit() { const f = bearFit($('bt').value, $('prof').value); for (const id of ['rc', 'bf', 'bo']) $(id).value = f[id]; }
+  function fillCount() { set('rn', Gen.maxRollers(bearParams())); }
+  function fillRollers() { set('rd', Gen.rollerSize(bearParams())); fillCount(); }
+  function applyBearSize() {
+    const x = BEAR().find(r => r.name === $('bs').value);
+    for (const [id, k] of [['bb', 'b'], ['bD', 'D'], ['bB', 'B']]) { $(id).disabled = !!x; if (x) $(id).value = x[k]; }
+    fillRollers();
+  }
+
   // campi visibili solo perché è attiva la modalità avanzata
   const unlocked = () => S.adv ? [...document.querySelectorAll('aside label')].filter(x => x.closest('.adv') && !x.closest('[hidden]')) : [];
 
@@ -492,6 +567,7 @@ header{position:relative}
       if (hasDrive && drive !== 'hex') on.add('drive2');
     }
     if (type === 'bolt' && !headless) on.add('bolt-partial');
+    if (type === 'bearing') on.add($('bt').value);
     for (const el of document.querySelectorAll('[data-show], .adv'))
       el.hidden = (el.dataset.show && !el.dataset.show.split(' ').some(x => on.has(x))) || (!S.adv && el.classList.contains('adv'));
     const extra = unlocked().length;
@@ -500,11 +576,24 @@ header{position:relative}
     const pc = $('prof').querySelector('option[value=custom]');
     pc.hidden = !S.adv && $('prof').value !== 'custom';
     const g = num('g') || 0;
-    $('profHint').textContent = g > 0
-      ? t('Gioco {0} mm: filetto della vite −{1} mm sul raggio, foro del dado, impronta e rondella +{1} mm.', fmt(g), fmt(g / 2))
+    const bk = $('bt').value;
+    $('bearHint').textContent = bk === 'classic'
+      ? t('Due anelli che scorrono uno nell\'altro, trattenuti da una costola a V. Esce già montato e senza supporti: gira piano l\'anello interno per staccarlo. Per rotazioni lente e carichi leggeri.')
+      : bk === 'roller'
+      ? t('Esce dalla stampante già montato, senza supporti: gira piano l\'anello interno per staccare i rulli. Per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.')
+      : t('Un anello liscio in cui gira l\'albero. Per rotazioni lente e carichi leggeri.');
+    if (type === 'bearing') {
+      const bits = [];
+      if (bk !== 'bush') bits.push(t('Gioco {0} mm tra le parti mobili.', fmt(num('rc') || 0)));
+      if (num('bf') > 0) bits.push(t('Foro allargato di {0} mm.', fmt(num('bf'))));
+      if (num('bo') > 0) bits.push(t('Esterno più largo di {0} mm, per entrare a pressione.', fmt(num('bo'))));
+      $('profHint').textContent = bits.join(' ') || t('Misure nominali senza gioco: adatte al CAD o a pezzi da lavorare.');
+    }
+    else $('profHint').textContent = g > 0
+      ? t('Gioco {0} mm: circa {1} mm di spazio tutto attorno al filetto, impronta e foro della rondella più larghi di {0} mm.', fmt(g), fmt(Math.round(g / 1.5 * 100) / 100))
       : t('Misure nominali senza gioco: adatte al CAD o a pezzi da lavorare.');
     const nz = PROFILES[$('prof').value]?.w ?? (g >= 0.2 ? 0.4 : 0);
-    if (nz && (S.type === 'nut' || $('kitNut').checked))
+    if (nz && type !== 'bearing' && (type === 'nut' || $('kitNut').checked))
       $('profHint').textContent += ' ' + t('Dado ottimizzato per ugello da {0} mm: smusso inferiore a 45°, ingresso del foro allargato contro il piede d\'elefante, creste del filetto adattate all\'ugello.', fmt(nz));
     const co = $('tool').querySelector('option[value=custom]');
     if (co) co.hidden = !S.adv && $('tool').value !== 'custom';
@@ -534,13 +623,14 @@ header{position:relative}
   for (const id of ['ds', 'ds2']) $(id).addEventListener('input', () => { $('tool').value = 'custom'; });
   // --- profili di stampa: gioco del filetto e qualità ---
   const PROFILES = {
-    fdm2: { g: 0.2, q: 96, w: 0.2, minP: 0.4 }, fdm4: { g: 0.3, q: 48, w: 0.4, minP: 0.7 }, fdm6: { g: 0.4, q: 48, w: 0.6, minP: 1 },
-    fdm8: { g: 0.5, q: 48, w: 0.8, minP: 1.5 }, resin: { g: 0.1, q: 96, w: 0, minP: 0.35 }, none: { g: 0, q: 48, w: 0, minP: 0 }
+    fdm2: { g: 0.2, c: 0.15, q: 96, w: 0.2, minP: 0.4 }, fdm4: { g: 0.3, c: 0.25, cr: 0.2, q: 48, w: 0.4, minP: 0.7 }, fdm6: { g: 0.4, c: 0.35, q: 48, w: 0.6, minP: 1 },
+    fdm8: { g: 0.5, c: 0.45, q: 48, w: 0.8, minP: 1.5 }, resin: { g: 0.1, c: 0.2, q: 96, w: 0, minP: 0.35 }, none: { g: 0, c: 0.1, q: 48, w: 0, minP: 0 }
   };
   function applyProfile() {
     const pr = PROFILES[$('prof').value];
     if (!pr) return;
     $('g').value = pr.g; $('q').value = String(pr.q);
+    fillFit(); fillRollers();
   }
   // in Standard l'impronta segue la norma e si adatta al gioco
   $('prof').addEventListener('change', () => { applyProfile(); if (!S.adv) fillDrive(); vis(); regen(); });
@@ -549,7 +639,13 @@ header{position:relative}
   $('full').addEventListener('change', () => { $('b').disabled = $('full').checked; regen(); });
   for (const id of ['P', 'L', 'b', 's', 'ns', 'k', 'm', 'dk', 'ds', 'ds2', 'dt', 'w1', 'w2', 'wh', 'q', 'g', 'starts']) $(id).addEventListener('input', () => regen());
 
-  const TABS = ['bolt', 'head', 'nut', 'washer'];
+  $('bt').addEventListener('change', () => { fillBearSizes(); fillFit(); applyBearSize(); regen(true); });
+  $('bs').addEventListener('change', () => { applyBearSize(); regen(true); });
+  for (const id of ['bb', 'bD', 'bB', 'rc', 'bf', 'bo']) $(id).addEventListener('input', () => { fillRollers(); regen(true); });
+  $('rd').addEventListener('input', () => { fillCount(); regen(); });
+  $('rn').addEventListener('input', () => regen());
+
+  const TABS = ['bolt', 'head', 'nut', 'washer', 'bearing'];
   function setType(t) {
     hideTip();
     const before = part();
@@ -562,6 +658,17 @@ header{position:relative}
 
   // --- parametri e controlli ---
   function params() {
+    if (S.type === 'bearing') {
+      const p = bearParams(), w = Gen.bearW(p), notes = [];
+      p.name = BEAR().find(x => x.name === $('bs').value)?.name;
+      p.errs = Gen.checkBearing(p);
+      if (p.kind === 'roller' && !p.errs.length) {
+        if (2 * Gen.bearingGeo(p).Re < 4 * w) notes.push(t('I rulli sono sottili al centro e potrebbero rompersi. Meglio una misura più grande, un ugello più fine o il tipo Classico.'));
+        if (2 * Gen.bearingGeo(p).Rp * Math.sin(Math.PI / p.n) - p.rd > 2 * p.c + 0.05) notes.push(t('Tra un rullo e l\'altro resta troppo spazio: possono inclinarsi e bloccarsi. Usa il diametro e il numero di rulli proposti.'));
+      }
+      p.note = notes.join(' ');
+      return p;
+    }
     const p = {
       d: num('d'), P: num('P'), s: num('s'), N: +$('q').value, L: num('L'), k: num('k'), m: num('m'),
       dk: num('dk'), ds: num('ds'), ds2: num('ds2'), dt: num('dt'), tool: $('tool').value, w1: num('w1'), w2: num('w2'), wh: num('wh'),
@@ -597,7 +704,7 @@ header{position:relative}
     }
     // avvisi per la stampa (non bloccano il download)
     const minP = PROFILES[$('prof').value]?.minP ?? (p.g >= 0.2 ? 0.7 : 0);
-    const grip = (p.form === 'tr' ? 0.5 : 0.5413) * p.P - p.g - (p.part === 'nut' || p.kitNut ? Gen.nutTrunc(p) : 0); // profondità di presa rimasta tra vite e dado
+    const grip = (p.form === 'tr' ? 0.5 : 0.5413) * p.P - 2 * Gen.threadGap(p).cr - (p.part === 'nut' || p.kitNut ? Gen.nutTrunc(p) : 0); // profondità di presa rimasta tra vite e dado
     const notes = [];
     if (p.part !== 'washer' && p.P < minP)
       notes.push(t('Passo {0} mm: con questo profilo il filetto potrebbe non venire definito. Prova un passo più grosso, un ugello più fine o la resina.', fmt(p.P)));
@@ -809,6 +916,8 @@ header{position:relative}
   }
   // geometria del pezzo (con eventuale kit di dado e rondella affiancati)
   function buildGeo(p) {
+    // un solo oggetto: lo slicer non deve separare i rulli dagli anelli
+    if (p.part === 'bearing') { const g = Gen.bearing(p); return { g, kit: '', pieces: [{ g, dx: 0, kind: 'bearing', p }] }; }
     let g = p.part === 'bolt' ? Gen.bolt(p) : p.part === 'nut' ? Gen.nut(p) : Gen.washer(p);
     let kit = '';
     const pieces = [{ g, dx: 0, kind: p.part, p }];
@@ -833,6 +942,15 @@ header{position:relative}
   const slug = x => x.replace(/"/g, 'in').replace(/#/g, 'n').replace(/×/g, 'x').replace(/,/g, '.').replace(/[()]/g, '').replace(/[\/ ]+/g, '-');
   // titolo, descrizione, nome del file e misure principali
   function describe(p, kit) {
+    if (p.part === 'bearing') {
+      const roll = p.kind === 'roller', bush = p.kind === 'bush', dim = `${fmt(p.b)} × ${fmt(p.D)} × ${fmt(p.B)}`, gap = bush ? p.g : p.c;
+      return {
+        name: bush ? t('Boccola {0}', dim) : p.name || dim,
+        desc: bush ? t('Boccola liscia') : `${t(roll ? 'Cuscinetto a rulli' : 'Cuscinetto classico')} · ${dim} mm`,
+        file: `${t(bush ? 'boccola' : roll ? 'cuscinetto-a-rulli' : 'cuscinetto')}_${!bush && p.name ? p.name + '_' : ''}${p.b}x${p.D}x${p.B}${gap > 0 ? `_${t('gioco')}${gap}` : ''}.stl`,
+        stats: [[t('Foro'), fmt(p.b) + ' mm'], [t('Esterno'), fmt(p.D) + ' mm'], [t('Larghezza'), fmt(p.B) + ' mm']].concat(roll ? [[t('Rulli'), `${p.n} × Ø${fmt(p.rd)}`]] : [])
+      };
+    }
     const thr = threadName(p), kf = p.form === 'tr' ? 0.5 : 0.5413, gs = p.g > 0 ? `_${t('gioco')}${p.g}` : '';
     const norm = p.sys === 'metric' ? null : p.sys === 'tr' ? 'ISO 2904' : 'ASME B1.1';
     const core = [t('Diametro di nocciolo'), fmt(p.d - 2 * kf * p.P) + ' mm'];
@@ -874,14 +992,13 @@ header{position:relative}
     $('name').textContent = D.name;
     $('desc').textContent = D.desc;
     const tri = g.idx.length / 3, kb = (84 + 50 * tri) / 1024;
-    stats(D.stats.concat([['STL', kb > 1024 ? fmt(kb / 1024) + ' MB' : Math.round(kb) + ' KB']]));
+    stats(D.stats.concat([['STL', kb > 1024 ? fmt(kb / 1024) + ' MB' : Math.round(kb) + ' KB']]), p.kind === 'roller' || p.kind === 'classic' ? p.c : p.g);
     show(g, refitNext);
     refitNext = false;
     $('msg').textContent = S.pending || '';
     S.pending = '';
   }
-  function stats(rows) {
-    const g = num('g') || 0;
+  function stats(rows, g) {
     if (g > 0) rows.splice(rows.length - 1, 0, [t('Gioco'), fmt(g) + ' mm']);
     $('stats').innerHTML = rows.map(([a, b]) => `<span>${a} <em>${b}</em></span>`).join('');
   }
@@ -906,7 +1023,7 @@ header{position:relative}
   function dlLabel() { $('dlText').textContent = t('Scarica {0}', S.format.toUpperCase()); }
   async function makeFile(f) {
     if (f === 'stl') return new Blob([Gen.stl(S.geo, S.file)], { type: 'model/stl' });
-    const names = { bolt: t('Vite'), nut: t('Dado'), washer: t('Rondella') };
+    const names = { bolt: t('Vite'), nut: t('Dado'), washer: t('Rondella'), bearing: t('Cuscinetto') };
     if (f === '3mf') return new Blob([await Gen.threemf(S.pieces.map(x => ({ ...x, name: names[x.kind] })), S.file)], { type: 'model/3mf' });
     return new Blob([Gen.step(S.pieces, S.file)], { type: 'model/step' });
   }
@@ -941,13 +1058,18 @@ header{position:relative}
       }
       $('lh').checked = false;
       applySize();
+      if ($('bs').value === 'custom') {
+        const off = x => Math.abs(x.b - num('bb')) + Math.abs(x.D - num('bD')) + Math.abs(x.B - num('bB'));
+        $('bs').value = BEAR().reduce((a, x) => off(x) < off(a) ? x : a).name;
+      }
       if ($('prof').value === 'custom') { // profilo più vicino al gioco scelto
         const g = num('g') || 0;
         $('prof').value = Object.keys(PROFILES).reduce((a, k) => Math.abs(PROFILES[k].g - g) < Math.abs(PROFILES[a].g - g) ? k : a, 'fdm4');
       }
       applyProfile();
+      applyBearSize();
     }
-    fillSizes();
+    fillSizes(); fillBearSizes();
     vis();
   }
   $('mode').addEventListener('click', () => {
@@ -963,7 +1085,8 @@ header{position:relative}
   // Sempre presenti: pezzo, misura, lunghezza, testa, impronta, profilo, modalità (es. V-M8-L30-ESA-BRU-F4-S).
   // Poi solo ciò che è attivo o diverso dalla norma: SX, TF, KD, KR e le quote cambiate (es. hd7 = altezza dado 7 mm).
   const CODES = {
-    tab: { bolt: 'V', head: 'T', nut: 'D', washer: 'R' },
+    tab: { bolt: 'V', head: 'T', nut: 'D', washer: 'R', bearing: 'C' },
+    bear: { classic: 'CLA', roller: 'RUL', bush: 'BOC' },
     head: { hex: 'ESA', cyl: 'CIL', button: 'BOM', csk: 'SVA', set: 'GRA', rod: 'BAR' },
     drive: { hex: 'BRU', torx: 'TRX', cross: 'CRO', slot: 'TAG', none: 'NOI' },
     prof: { fdm2: 'F2', fdm4: 'F4', fdm6: 'F6', fdm8: 'F8', resin: 'RES', none: 'NOM', custom: 'PER' },
@@ -973,6 +1096,8 @@ header{position:relative}
   const SYSP = { metric: 'M', unc: 'UNC', unf: 'UNF', tr: 'TR' };
   // quote: chiave del codice → campo (il valore segue in mm, col punto decimale)
   const QUOTE = { p: 'P', pr: 'starts', fil: 'b', ch: 's', ht: 'k', dt: 'dk', ua: 'ds', ub: 'ds2', pi: 'dt', cd: 'ns', hd: 'm', rf: 'w1', re: 'w2', rs: 'wh', gi: 'g', q: 'q' };
+  // cuscinetti: C-608-CLA-F4-S, oppure foro×esterno×larghezza (C-8x12x10-BOC-F4-S), più le quote cambiate
+  const BQUOTE = { gf: 'bf', me: 'bo', gr: 'rc', dr: 'rd', nr: 'rn', q: 'q' };
   const r3 = v => Math.round(v * 1000);
   const nstr = v => String(r3(v) / 1000);
   const flip = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [v, k]));
@@ -988,7 +1113,55 @@ header{position:relative}
       b: Math.min(L, L <= 125 ? 2 * d + 6 : L <= 200 ? 2 * d + 12 : 2 * d + 25)
     };
   }
+  function bearDefaults(p, prof) {
+    const pr = PROFILES[prof], q = { ...p, c: num('rc') };
+    q.rd = Gen.rollerSize(q);
+    return { ...bearFit(p.kind, prof), q: pr ? pr.q : 48, rd: q.rd, rn: Gen.maxRollers({ ...q, rd: num('rd') }) };
+  }
+  function encodeBearing() {
+    const p = bearParams(), prof = $('prof').value, def = bearDefaults(p, prof);
+    const x = BEAR().find(r => r.name === $('bs').value);
+    const out = [CODES.tab.bearing, x && p.kind !== 'bush' ? x.name : [p.b, p.D, p.B].map(nstr).join('x'), CODES.bear[p.kind], CODES.prof[prof], CODES.mode[S.adv ? 1 : 0]];
+    for (const [key, id] of Object.entries(BQUOTE)) {
+      if (p.kind === 'bush' ? /^r/.test(id) : p.kind === 'classic' && /^r[dn]$/.test(id)) continue; // quote che il pezzo non usa
+      const v = num(id);
+      if (Number.isFinite(v) && r3(v) !== r3(def[id])) out.push(key + nstr(v));
+    }
+    return out.join('-');
+  }
+  function decodeBearing(parts) {
+    const c = { tab: 'bearing', flags: 0, ov: {} }, kinds = flip(CODES.bear), profs = flip(CODES.prof);
+    let m;
+    for (const t of parts.slice(1)) {
+      if (kinds[t]) c.kind = kinds[t];
+      else if (profs[t]) c.prof = profs[t];
+      else if (t === 'S' || t === 'A') c.flags = t === 'A' ? 1 : 0;
+      else if (Gen.BEARINGS.roller.some(x => x.name === t)) c.dims = Gen.BEARINGS.roller.find(x => x.name === t);
+      else if ((m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(t))) c.dims = { b: +m[1], D: +m[2], B: +m[3] };
+      else if ((m = /^([a-z]+)(\d+(?:\.\d+)?)$/.exec(t)) && BQUOTE[m[1]]) c.ov[BQUOTE[m[1]]] = +m[2];
+      else return { err: t };
+    }
+    const miss = [['dims', 'misura'], ['kind', 'tipo'], ['prof', 'profilo']].filter(([k]) => !c[k]).map(x => t(x[1]));
+    return miss.length ? { miss: miss.join(', ') } : c;
+  }
+  function applyBearing(c) {
+    const own = !PROFILES[c.prof], put = (id, v) => { if (v !== undefined) $(id).value = v; };
+    const x = Gen.BEARINGS[c.kind].find(r => r.b === c.dims.b && r.D === c.dims.D && r.B === c.dims.B);
+    modeUI(!!c.flags || !x); // una misura fuori elenco esiste solo in Avanzata
+    $('bt').value = c.kind; $('prof').value = c.prof;
+    fillSizes(); fillBearSizes(x ? x.name : 'custom');
+    for (const [id, k] of [['bb', 'b'], ['bD', 'D'], ['bB', 'B']]) $(id).value = c.dims[k];
+    applyProfile(); fillFit();
+    if (own) { $('g').value = 0; $('q').value = '48'; }
+    for (const id of ['q', 'rc', 'bf', 'bo']) put(id, c.ov[id]);
+    applyBearSize();
+    if (c.ov.rd !== undefined) { $('rd').value = c.ov.rd; fillCount(); }
+    put('rn', c.ov.rn);
+    setType('bearing');
+    regen(true);
+  }
   function encodeSeed() {
+    if (S.type === 'bearing') return encodeBearing();
     const sys = $('sys').value, size = $('size').value, head = $('head').value, drive = $('drive').value, prof = $('prof').value, L = num('L');
     const row = Gen.SYS[sys].rows.find(x => x.name === size);
     const out = [CODES.tab[S.type], row ? sizeCode(sys, row) : SYSP[sys] + 'D' + nstr(num('d')), 'L' + nstr(L),
@@ -1006,6 +1179,7 @@ header{position:relative}
   // legge un seed; restituisce la configurazione o { err } con il codice che non va
   function decodeSeed(str) {
     const parts = str.replace(/\s+/g, '').split('-').filter(Boolean);
+    if (parts[0] === CODES.tab.bearing) return decodeBearing(parts);
     const T = { tab: flip(CODES.tab), head: flip(CODES.head), drive: flip(CODES.drive), prof: flip(CODES.prof) };
     const c = { flags: 0, ov: {} };
     let toolTok = null;
@@ -1039,6 +1213,7 @@ header{position:relative}
     return c;
   }
   function applySeed(c) {
+    if (c.tab === 'bearing') return applyBearing(c);
     const put = (id, v) => { if (v !== undefined) $(id).value = v; };
     modeUI(!!(c.flags & 1));
     $('head').value = c.head; $('drive').value = c.drive; $('prof').value = c.prof;
@@ -1131,7 +1306,18 @@ header{position:relative}
     w1: () => t('Il diametro del foro. Deve essere un po\' più largo della vite.'),
     w2: () => t('Quanto è larga la rondella. Più è larga, meglio distribuisce la pressione.'),
     wh: () => t('Quanto è spessa la rondella.'),
-    prof: () => t('Scegli l\'ugello o il tipo della tua stampante: gioco e qualità si regolano da soli, così vite e dado si avvitano dopo la stampa.'),
+    bt: () => t('Classico: due anelli incastrati, semplice e adatto anche alle misure piccole. A rulli: rotola invece di strisciare, ma è più delicato da stampare. Boccola: un anello liscio in cui gira l\'albero.'),
+    bs: () => $('bt').value !== 'bush' ? t('Le misure dei cuscinetti in commercio: foro × diametro esterno × larghezza. Il 608 è quello degli skateboard.')
+      : t('Foro × diametro esterno × lunghezza. Il foro è il diametro dell\'albero che ci gira dentro.'),
+    bb: () => t('Il diametro dell\'albero che entra nel cuscinetto. Per cambiarlo a mano scegli «Personalizzata» in Misura.'),
+    bD: () => t('Il diametro della sede in cui va inserito.'),
+    bB: () => t('Quanto è alto il pezzo appoggiato sul piano. Rulli più lunghi reggono meglio il carico.'),
+    rd: () => t('Quanto sono larghi i rulli. Il valore proposto riempie tutto il giro, così i rulli si tengono dritti a vicenda.'),
+    rn: () => t('Quanti rulli ci sono tra i due anelli. Il valore proposto è il massimo che ci sta.'),
+    rc: () => t('Lo spazio tra le parti che si muovono, misurato sui fianchi inclinati; sulle pareti verticali è un po\' meno. Se restano saldate aumentalo, se il cuscinetto balla riducilo di 0,05.'),
+    bf: () => t('Quanto si allarga il foro per farci passare l\'albero. Se entra a fatica aumentalo.'),
+    bo: () => t('Quanto si allarga l\'esterno per tenerlo a pressione nella sede. Se non entra riducila.'),
+    prof: () => S.type === 'bearing' ? t('Scegli l\'ugello o il tipo della tua stampante: il gioco e la misura dei rulli si regolano da soli.') : t('Scegli l\'ugello o il tipo della tua stampante: gioco e qualità si regolano da soli, così vite e dado si avvitano dopo la stampa.'),
     g: () => t('Lo spazio lasciato tra vite e dado. Se si avvita a fatica aumentalo, se balla riducilo.'),
     q: () => t('Quanti segmenti formano ogni giro. Alta dà curve più lisce, ma file più pesanti. Non cambia lo STEP, che ha curve esatte.'),
     seed: () => t('Un codice che riassume tutte le impostazioni. Chi lo incolla qui ottiene lo stesso identico pezzo.'),
@@ -1200,6 +1386,8 @@ header{position:relative}
   addEventListener('resize', placeTip);
 
   $('drive').value = 'hex';
+  fillBearSizes('608');
+  applyBearSize();
   applyProfile();
   applySize();
   setMode(S.adv);

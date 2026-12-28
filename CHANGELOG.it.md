@@ -1,0 +1,36 @@
+# Novità
+
+[English](CHANGELOG.md) · **Italiano**
+
+## 1.1.0
+
+Cuscinetti, filetti migliori e un piatto per provare la stampante.
+
+### Nuovo
+
+- Scheda Cuscinetto con tre tipi: classico (due anelli incastrati), a rulli (rulli prigionieri) e boccola liscia. I classici e quelli a rulli escono dalla stampante già montati, senza supporti.
+- 20 misure standard di cuscinetti dal 623 al 6806 e 12 boccole con foro da 3 a 30 mm, più le misure personalizzate. Con un ugello da 0,4 mm il tipo a rulli parte dal 625.
+- I cuscinetti si esportano in STL, 3MF e STEP e hanno il loro seed, per esempio `C-608-RUL-F4-S`.
+- Avvisi quando i rulli sono troppo sottili, troppo distanti o non adatti all'ugello scelto.
+- [testbenchmark.3mf](testbenchmark.3mf), un piatto con cuscinetti, viti e dadi, ognuno con tre giochi diversi. Il [README](README.it.md#prima-prova-la-tua-stampante) spiega come leggerlo.
+
+### Migliorato
+
+- Il gioco del filetto ora è uguale su creste, fondi e fianchi. Prima sui fianchi ne arrivava solo metà, o un quarto nei trapezoidali.
+- Con i profili FDM, nei passi fini il filetto del dado viene tagliato meno e fa più presa.
+- Un piccolo raccordo a 45° sotto la testa rinforza il punto in cui le viti stampate tendono a spezzarsi.
+- Le teste bombate e, con i profili FDM, quelle esagonali partono a 45°, così il bordo non resta sospeso sul primo strato.
+- Con i profili FDM le impronte hanno un piccolo invito e le teste svasate un piccolo smusso sul bordo, per compensare il piede d'elefante.
+- Il foro della rondella è smussato da entrambi i lati.
+
+### Stampato finora
+
+Con un ugello da 0,4 mm: 608 classico da 0,25 a 0,40 mm (il migliore è 0,30), 608 a rulli a 0,20 e 0,25 mm (il migliore è 0,20), 6803 classico a 0,30 mm e viti M4, M6, M8 e TR8 con i loro dadi. Le altre misure e gli altri ugelli sono calcolati, non stampati.
+
+### Passare alla 1.1
+
+I seed della 1.0 funzionano ancora. I pezzi escono leggermente diversi per via dei nuovi filetti.
+
+## 1.0.0
+
+Prima versione: viti, dadi, rondelle e barre filettate in STL, 3MF e STEP.

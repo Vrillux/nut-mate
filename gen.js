@@ -83,9 +83,16 @@
   // Profilo del filetto. ISO/UNC/UNF: 60°, cresta P/8, fondo P/4, profondità 0,5413 P.
   // Trapezoidale: 30°, cresta e fondo 0,366 P, profondità 0,5 P.
   // I punti d'angolo cadono su multipli del campionamento, così il filetto resta netto.
-  function thread(form, P, N, starts) {
+  // Gioco uniforme attorno al filetto: 2/3 di g tra vite e dado, misurati ad angolo retto su creste, fondi e fianchi.
+  // Allargare solo il raggio lascerebbe sui fianchi metà del gioco (un quarto nel trapezoidale), proprio dove gli strati formano la scaletta.
+  // cr: gioco radiale di ciascun pezzo · dc: quanto si assottiglia la cresta della vite e si allarga la gola del dado, in passi
+  function threadGap(p) {
+    const tr = p.form === 'tr', cr = (p.g || 0) / 3, a = (tr ? 15 : 30) * Math.PI / 180;
+    return { cr, dc: Math.min(2 * cr * (1 - Math.sin(a)) / Math.cos(a) / p.P, tr ? 0.2 : 0.1) };
+  }
+  function thread(form, P, N, starts, dc = 0) {
     const st = Math.max(1, Math.round(starts || 1)), q = N / st, rq = v => Math.max(1, Math.round(v * q)) / q;
-    const c = rq(form === 'tr' ? 0.366 : 0.125), f = rq(form === 'tr' ? 0.134 : 0.3125), r0 = 1 - c - 2 * f;
+    const c = rq((form === 'tr' ? 0.366 : 0.125) + dc), f = rq(form === 'tr' ? 0.134 : 0.3125), r0 = 1 - c - 2 * f;
     const fn = u => {
       u -= Math.floor(u);
       if (u < c) return 0;
@@ -264,11 +271,29 @@
 
   const COT30 = Math.sqrt(3);
 
+  // Calotta della testa bombata: un arco che parte a 45° dal piano, così il bordo non resta sospeso sul primo strato.
+  // Punto dell'arco per f da f0 a 90°: r = R0 - A (1 - sin f), z = C (cos f0 - cos f)
+  function dome(dk, k) {
+    const R0 = dk / 2, kd = 0.85 * k, f0 = Math.PI / 4, C = kd / Math.cos(f0), A = Math.min(C, 0.4 * R0 / (1 - Math.sin(f0)));
+    return { R0, kd, f0, A, C, rb: R0 - A * (1 - Math.sin(f0)), at: f => [C * (Math.cos(f0) - Math.cos(f)), R0 - A * (1 - Math.sin(f))] };
+  }
+  // Smusso contro il piede d'elefante sul bordo della svasata, che altrimenti non resta a filo (solo FDM)
+  const cskEdge = p => p.nozzle > 0 ? Math.min(0.3, 0.05 * p.k) : 0;
+  // Invito all'ingresso dell'impronta: il primo strato schiacciato la stringerebbe (solo FDM, se attorno resta parete)
+  function leadIn(p) {
+    if (!(p.nozzle > 0) || p.drive === 'none' || p.head === 'hex' || p.head === 'rod') return 0;
+    const set = p.head === 'set', rb = set ? coreTip(p) - threadGap(p).cr : bottomR(p.head, p.dk, p.k) - (p.head === 'csk' ? cskEdge(p) : 0);
+    const sh = driveShape(p.drive, p.ds, p.ds2, set ? rb : driveR(p.head, p.dk, p.k, p.dt));
+    return Math.max(0, Math.min(0.25, rb - sh.rmax - (p.g || 0) / 2 - 0.5, p.dt / 2));
+  }
+  // Raccordo a 45° sotto la testa, nel punto in cui le viti stampate si spezzano. Resta dentro il foro della rondella.
+  const filletOf = (p, plain) => { const f = Math.min(0.025 * p.d, 0.6) + (p.g || 0) / 2; return plain > f + 0.05 ? f : 0; };
+
   // Raggio della faccia esterna della testa (quella appoggiata sul piano, z = 0)
   function bottomR(head, dk, k) {
     const R0 = dk / 2;
     if (head === 'cyl') return R0 - Math.min(0.08 * R0, 0.15 * k);
-    if (head === 'button') return 0.6 * R0;
+    if (head === 'button') return dome(dk, k).rb;
     return R0;
   }
 
@@ -278,15 +303,15 @@
   }
 
   // Profilo esterno [z, r] delle teste rotonde, da z = 0 (faccia esterna) a z = k (sottotesta)
-  function headProfile(head, dk, k, R) {
+  function headProfile(head, dk, k, R, ce = 0) {
     const R0 = dk / 2;
     if (head === 'cyl') { const c = R0 - bottomR(head, dk, k); return [[0, R0 - c], [c, R0], [k, R0]]; }
     if (head === 'button') {
-      const rf = bottomR(head, dk, k), kd = 0.85 * k;
-      return lin(0, Math.PI / 2, 14).map(f => [kd * (1 - Math.cos(f)), rf + (R0 - rf) * Math.sin(f)]).concat([[k, R0]]);
+      const D = dome(dk, k);
+      return lin(D.f0, Math.PI / 2, 12).map(D.at).concat([[k, R0]]);
     }
     const e = 0.08 * k; // svasata: piccolo bordo cilindrico poi cono fino al gambo
-    return [[0, R0], [e, R0], [k, R]];
+    return [[0, R0 - ce]].concat(ce ? [[ce, R0]] : [], [[e, R0], [k, R]]);
   }
 
   // Impronta: funzione raggio(θ) a forma di stella e spigoli da rispettare
@@ -315,7 +340,7 @@
     if (p.head === 'hex' || p.head === 'rod') return errs;
     if (p.head === 'set') {
       if (p.drive === 'none') return errs;
-      const c = (p.g || 0) / 2, rb = coreTip(p) - c, sh = driveShape(p.drive, p.ds, p.ds2, rb);
+      const c = (p.g || 0) / 2, rb = coreTip(p) - threadGap(p).cr, sh = driveShape(p.drive, p.ds, p.ds2, rb);
       if (!(p.ds > 0)) errs.push('Misura impronta non valida.');
       if (!(p.dt > 0)) errs.push('Profondità impronta non valida.');
       else if (p.dt > p.L - 1) errs.push('L\'impronta è più profonda del grano.');
@@ -342,63 +367,66 @@
   //    esagonale: s, k · rotonde: dk, k, ds, dt. Per la svasata L è la lunghezza totale.
   function bolt(p) {
     const { d, P, N } = p, head = p.head || 'hex', drive = head === 'hex' || head === 'rod' ? 'none' : (p.drive || 'none');
-    const th = thread(p.form, P, N, p.starts), h = th.h, R = d / 2, rings = [];
+    const { cr, dc } = threadGap(p), th = thread(p.form, P, N, p.starts, -dc), h = th.h, R = d / 2, rings = [], ef = leadIn({ ...p, head, drive });
     const headless = head === 'rod' || head === 'set', k = headless ? 0 : p.k, c = (p.g || 0) / 2;
     const rTip = coreTip({ d, P, form: p.form });
     let L = p.L;
     if (headless) {
       if (drive !== 'none') { // grano: impronta sulla faccia appoggiata al piano
-        const sh = driveShape(drive, p.ds, p.ds2, rTip - c), tt = snapTheta(N, sh.corners), f = t => sh.f(t) + c;
-        rings.push(ringOf(N, p.dt, f, tt), ringOf(N, 0, f, tt));
+        const sh = driveShape(drive, p.ds, p.ds2, rTip - cr), tt = snapTheta(N, sh.corners), f = t => sh.f(t) + c;
+        rings.push(ringOf(N, p.dt, f, tt), ringOf(N, ef, f, tt));
+        if (ef) rings.push(ringOf(N, 0, t => f(t) + ef, tt));
       }
     } else if (head === 'hex') {
       const a = p.s / 2;
-      const rc0 = 0.92 * a, zc = Math.min(k * 0.45, (a / Math.cos(Math.PI / 6) - rc0) / COT30);
-      for (const z of lin(0, zc, 10)) rings.push(ringOf(N, z, t => Math.min(hexR(a, t), rc0 + z * COT30), chamferTheta(N, a, rc0 + z * COT30)));
+      // smusso della faccia sul piano: 45° per la stampa FDM, 30° secondo la norma negli altri casi
+      const sl = p.nozzle > 0 ? 1 : COT30, rc0 = 0.92 * a, zc = Math.min(k * 0.45, (a / Math.cos(Math.PI / 6) - rc0) / sl);
+      for (const z of lin(0, zc, 10)) rings.push(ringOf(N, z, t => Math.min(hexR(a, t), rc0 + z * sl), chamferTheta(N, a, rc0 + z * sl)));
       rings.push(ringOf(N, k, t => hexR(a, t)));
     } else {
       if (drive !== 'none') {
         const sh = driveShape(drive, p.ds, p.ds2, driveR(head, p.dk, k, p.dt)), tt = snapTheta(N, sh.corners);
         const f = t => sh.f(t) + c; // impronta allargata del gioco
-        rings.push(ringOf(N, p.dt, f, tt), ringOf(N, 0, f, tt));
+        rings.push(ringOf(N, p.dt, f, tt), ringOf(N, ef, f, tt));
+        if (ef) rings.push(ringOf(N, 0, t => f(t) + ef, tt));
       }
-      for (const [z, r] of headProfile(head, p.dk, k, R)) rings.push(ringOf(N, z, () => r));
+      for (const [z, r] of headProfile(head, p.dk, k, R, head === 'csk' ? cskEdge(p) : 0)) rings.push(ringOf(N, z, () => r));
       if (head === 'csk') L -= k;
     }
     const b = headless ? L : Math.min(p.b, L);
-    const zt = L - b, dz = th.lead / N;
+    const zt = L - b, dz = th.lead / N, fr = headless || head === 'csk' ? 0 : filletOf(p, zt);
     const shaft = (zs, t) => {
       let r = R;
       if (zs > zt) r = R - h * th.f(zs / P - th.st * t / TAU) * (headless ? 1 : Math.min(1, (zs - zt) / P));
       r = Math.min(r, rTip + (L - zs));
       if (headless) r = Math.min(r, rTip + zs); // smusso anche sull'estremità appoggiata
-      return r - c; // gioco: filetto ridotto di metà del gioco
+      if (zs < fr) r += fr - zs; // raccordo sotto la testa
+      return r - cr;
     };
-    let zl = zt > 1e-9 ? [0].concat(grid(zt, L, dz)) : grid(0, L, dz);
-    if (head === 'csk' && c === 0) zl = zl.slice(1); // il cono finisce già sul diametro del gambo
+    let zl = zt > 1e-9 ? (fr ? [0, fr] : [0]).concat(grid(zt, L, dz)) : grid(0, L, dz);
+    if (head === 'csk' && cr === 0) zl = zl.slice(1); // il cono finisce già sul diametro del gambo
     for (const zs of zl) rings.push(ringOf(N, k + zs, t => shaft(zs, t)));
     const g = build(rings, N, false);
     return p.lh ? mirror(g) : g;
   }
 
   // Dado esagonale (ISO 4032): smussi a 30° su entrambe le facce, svasatura a 90° del foro.
-  // Troncatura delle creste del filetto del dado: le allarga fino alla larghezza dell'ugello,
-  // ma toglie al massimo il 30% del filetto e il 40% della presa che resta con il gioco
+  // Troncatura delle creste del filetto del dado: sullo spessore (verticale) conta l'altezza dello strato, circa mezzo ugello.
+  // Toglie al massimo il 30% del filetto e il 40% della presa che resta con il gioco
   function nutTrunc(p) {
-    const w = p.nozzle > 0 ? p.nozzle : 0;
+    const w = p.nozzle > 0 ? p.nozzle / 2 : 0, { cr, dc } = threadGap(p);
     if (!w) return 0;
-    const tr = p.form === 'tr', h = (tr ? 0.5 : 0.5413) * p.P, crest = (tr ? 0.366 : 0.25) * p.P, grow = 2 * Math.tan((tr ? 15 : 30) * Math.PI / 180);
-    return Math.max(0, Math.min(0.3 * h, 0.4 * (h - (p.g || 0)), (w - crest) / grow));
+    const tr = p.form === 'tr', h = (tr ? 0.5 : 0.5413) * p.P, crest = ((tr ? 0.366 : 0.25) - dc) * p.P, grow = 2 * Math.tan((tr ? 15 : 30) * Math.PI / 180);
+    return Math.max(0, Math.min(0.3 * h, 0.4 * (h - 2 * cr), (w - crest) / grow));
   }
   function nut(p) {
     const { d, P, s, m, N } = p;
-    const cl = (p.g || 0) / 2; // gioco: foro allargato di metà del gioco
-    const th = thread(p.form, P, N, p.starts), R = d / 2, h = th.h, a = s / 2;
+    const { cr: cl, dc } = threadGap(p), th = thread(p.form, P, N, p.starts, dc), R = d / 2, h = th.h, a = s / 2;
     const rings = [];
     // Ottimizzazione per la stampa FDM (p.nozzle = diametro dell'ugello), il dado si stampa appoggiato su una faccia:
     // - smusso inferiore a 45° invece di 30°: niente sbalzo critico e meno "piede d'elefante" sul primo strato
     // - ingresso del foro inferiore più largo di 0,2 mm, per compensare lo schiacciamento del primo strato
-    // - creste del filetto interno troncate finché sono larghe almeno quanto l'ugello: niente punte sottili che l'ugello non riesce a tracciare
+    // - creste del filetto interno troncate finché sono spesse almeno uno strato: niente punte che lo slicer perderebbe
     const w = p.nozzle > 0 ? p.nozzle : 0, slopeB = w ? 1 : COT30;
     const rc0 = 0.92 * a, rCorner = a / Math.cos(Math.PI / 6);
     const zcB = Math.min(m * 0.3, (rCorner - rc0) / slopeB), zcT = Math.min(m * 0.3, (rCorner - rc0) / COT30);
@@ -420,11 +448,132 @@
     return g;
   }
 
-  // Rondella piana (ISO 7089): foro w1, esterno w2, spessore wh, piccolo smusso sul bordo esterno
+  // Rondella piana (ISO 7089): foro w1, esterno w2, spessore wh, piccolo smusso su foro ed esterno
   function washer(p) {
     const N = Math.max(p.N, 96), r1_ = (p.w1 + (p.g || 0)) / 2, r2 = p.w2 / 2, h = p.wh, c = Math.min(0.15 * h, 0.2);
-    const pts = [[0, r1_], [0, r2 - c], [c, r2], [h - c, r2], [h, r2 - c], [h, r1_]];
+    const pts = [[0, r1_ + c], [0, r2 - c], [c, r2], [h - c, r2], [h, r2 - c], [h, r1_ + c], [h - c, r1_], [c, r1_]];
     return build(pts.map(([z, r]) => ringOf(N, z, () => r)), N, true);
+  }
+
+  // ---------- cuscinetti ----------
+  // Misure ISO 15 dei cuscinetti radiali: foro b, esterno D, larghezza B. Boccole: misure comuni in commercio.
+  const bear = (name, b, D, B) => ({ name, b, D, B });
+  const BEARINGS = {
+    roller: [bear('623', 3, 10, 4), bear('624', 4, 13, 5), bear('625', 5, 16, 5), bear('626', 6, 19, 6), bear('608', 8, 22, 7),
+      bear('6000', 10, 26, 8), bear('6001', 12, 28, 8), bear('6002', 15, 32, 9), bear('6003', 17, 35, 10), bear('6004', 20, 42, 12),
+      bear('6200', 10, 30, 9), bear('6201', 12, 32, 10), bear('6202', 15, 35, 11), bear('6800', 10, 19, 5), bear('6801', 12, 21, 5), bear('6802', 15, 24, 5), bear('6803', 17, 26, 5), bear('6804', 20, 32, 7), bear('6805', 25, 37, 7), bear('6806', 30, 42, 7)],
+    bush: [[3, 6, 4], [4, 8, 6], [5, 9, 5], [6, 10, 8], [8, 12, 10], [10, 14, 10], [12, 16, 12], [15, 21, 15], [16, 22, 16], [20, 26, 20], [25, 32, 25], [30, 38, 30]]
+      .map(([b, D, B]) => bear(`${b}×${D}×${B}`, b, D, B))
+  };
+  BEARINGS.classic = BEARINGS.roller;
+  // p: kind, b, D, B, g (foro allargato), o (esterno maggiorato), c (gioco tra le parti), nozzle, rd e n (rulli)
+  // Raggi e quote del cuscinetto a rulli
+  const bearW = p => p.nozzle > 0 ? p.nozzle : 0.25; // particolare più sottile da stampare
+  // Il rullo è un cilindro che rotola sulle fasce lisce; al centro ha una gola, dove entra la costola a 45° di ciascun anello.
+  // Così i rulli vicini si appoggiano per quasi tutta l'altezza e si tengono dritti a vicenda.
+  // Con l'anello interno spinto tutto da un lato, dall'altro si apre uno spazio di 4 volte il gioco: la costola dev'essere più alta.
+  function bearingGeo(p) {
+    const B = p.B, rb = (p.b + (p.g || 0)) / 2, ro = (p.D + (p.o || 0)) / 2, Rp = (rb + ro) / 2, Rm = p.rd / 2, gr = 0.8 * p.c;
+    const h = Math.max(4 * gr + 0.1, 0.17 * p.rd), Re = Rm - h; // altezza della costola e raggio del rullo in fondo alla gola
+    const ef = Math.min(0.3, Math.max(0.1, 0.15 * Rm)), foot = h + 0.08 * B, k = p.c * Math.SQRT2 - gr;
+    return { rb, ro, Rp, Rm, gr, h, Re, ef, foot, k, land: B / 2 - ef - foot - k, wall: (ro - rb - p.rd) / 2 - gr };
+  }
+  // Classico: due anelli incastrati, una costola a 45° dell'anello esterno scorre nella gola di quello interno.
+  // Proporzioni del 6803 (17 × 26 × 5) di cuscinetto-6803-openscad: costola 1,06 mm, parete interna 1,30 mm.
+  // Il gioco c è uguale ovunque: con le pareti verticali all'80% (0,20 mm) gli anelli stampati si sono saldati.
+  function classicGeo(p) {
+    const B = p.B, rb = (p.b + (p.g || 0)) / 2, ro = (p.D + (p.o || 0)) / 2, gr = p.c;
+    const ch = Math.min(0.5, 0.1 * B), foot = B / 2 - ch - 0.088 * B; // smusso tra gli anelli, mezza base della costola
+    const h = Math.min(0.212 * B, 0.2356 * (p.D - p.b) / 2), wall = 0.395 * (ro - rb - h - gr), Ri = rb + wall + h;
+    return {
+      rb, ro, ch, foot, h, wall, Ri, Ro: Ri + gr, k: p.c * Math.SQRT2 - gr, // k: allarga la gola perché sui fianchi resti il gioco c
+      edge: Math.min(0.4, 0.08 * B, 0.3 * wall), // smusso su foro ed esterno, contro il piede d'elefante
+      notch: p.nozzle > 0 ? Math.min(0.5, 0.35 * wall) : 0 // tacca a V dove lo slicer mette la cucitura (solo FDM)
+    };
+  }
+  // quanti rulli entrano lasciando tra l'uno e l'altro almeno il gioco
+  function maxRollers(p) {
+    const x = (p.rd + p.c) / 2 / bearingGeo(p).Rp;
+    return x > 0 && x < 1 ? Math.floor(Math.PI / Math.asin(x) + 1e-9) : 0;
+  }
+  // Diametro dei rulli: il più grande che lascia pareti robuste e insieme riempie il giro, con il solo gioco tra un rullo e l'altro.
+  // Lo spazio che avanza li farebbe inclinare fino a sdraiarsi.
+  function rollerSize(p) {
+    const sec = (p.D + (p.o || 0) - p.b - (p.g || 0)) / 2, w = bearW(p), t = Math.max(2 * w, Math.min(3.1 * w, 0.2 * sec), 0.16 * sec); // tre linee piene, se c'è posto
+    const max = Math.min(sec - 2 * t - 1.6 * p.c, 1.1 * p.B), Rp = bearingGeo({ ...p, rd: 1 }).Rp;
+    if (!(max > 0)) return 0;
+    const n = Math.max(3, Math.ceil(Math.PI / Math.asin(Math.min(1, (max + p.c) / 2 / Rp)) - 1e-9));
+    return Math.max(0, Math.floor(Math.min(max, 2 * Rp * Math.sin(Math.PI / n) - p.c) * 100 + 1e-9) / 100);
+  }
+  function checkBearing(p) {
+    const errs = [];
+    if (!(p.b > 0 && p.B > 0)) { errs.push('Foro e larghezza devono essere maggiori di 0.'); return errs; }
+    if (p.kind === 'bush') {
+      if (!(p.D + (p.o || 0) - p.b - (p.g || 0) >= 1)) errs.push('La parete della boccola deve essere spessa almeno 0,5 mm.');
+      return errs;
+    }
+    if (!(p.c >= 0.05)) { errs.push('Il gioco tra le parti deve essere almeno 0,05 mm: senza gioco i pezzi si saldano.'); return errs; }
+    if (p.kind === 'classic') {
+      const G = classicGeo(p);
+      if (!(G.wall >= 1.5 * bearW(p) - 1e-9 && G.ro - G.Ro - G.ch - G.edge >= 1.5 * bearW(p))) errs.push('Le pareti degli anelli sono troppo sottili: serve un cuscinetto più grande o un ugello più fine.');
+      else if (!(G.h >= 2.2 * p.c)) errs.push('L\'incastro è troppo piccolo e gli anelli potrebbero separarsi: serve un cuscinetto più grande o meno gioco.');
+      return errs;
+    }
+    const G = bearingGeo(p);
+    if (!(p.rd > 0) || !(G.Re >= Math.max(0.45, 1.25 * bearW(p)))) errs.push('Non c\'è spazio per i rulli: scegli il tipo Classico, un cuscinetto più grande o un ugello più fine.');
+    else if (!(G.wall >= 1.5 * bearW(p) - 1e-9)) errs.push('Le pareti degli anelli sono troppo sottili: riduci il diametro dei rulli.');
+    else if (!(G.land >= 0.3)) errs.push('Il cuscinetto è troppo stretto per questi rulli: aumenta la larghezza o riduci il gioco.');
+    else if (!(p.n >= 3) || p.n % 1) errs.push('Servono almeno 3 rulli.');
+    else if (p.n > maxRollers(p)) errs.push('I rulli sono troppi e si toccano: riduci il numero o il diametro.');
+    return errs;
+  }
+  // Solidi di rotazione che formano il pezzo: profili [z, r] esterno e interno, e posizione dell'asse.
+  // La costola centrale tiene i rulli prigionieri tra gli anelli e si stampano senza supporti.
+  function bearingParts(p) {
+    const B = p.B;
+    if (p.kind === 'bush') {
+      const rb = (p.b + (p.g || 0)) / 2, ro = (p.D + (p.o || 0)) / 2, e = Math.min(0.5, 0.25 * (ro - rb), 0.2 * B);
+      // la tacca nel foro nasconde la cucitura e trattiene un po' di grasso
+      return [{ x: 0, y: 0, outer: [[0, ro - e], [e, ro], [B - e, ro], [B, ro - e]], inner: [[0, rb + e], [e, rb], [B - e, rb], [B, rb + e]], notch: { inner: p.nozzle > 0 ? Math.min(0.5, 0.25 * (ro - rb)) : 0, w: Math.min(1.2, 0.4 * rb) } }];
+    }
+    if (p.kind === 'classic') {
+      const { rb, ro, ch, foot, h, k, Ri, Ro, edge: e, notch } = classicGeo(p), m = B / 2;
+      // f: mezza base della costola (o della gola), R: raggio alla base, s: verso dello smusso
+      const side = (R, f, s) => [[0, R + s * ch], [ch, R], [m - f, R], [m - f + h, R - h], [m + f - h, R - h], [m + f, R], [B - ch, R], [B, R + s * ch]];
+      return [
+        { x: 0, y: 0, outer: [[0, ro - e], [e, ro], [B - e, ro], [B, ro - e]], inner: side(Ro, foot, 1), notch: { inner: notch } },
+        { x: 0, y: 0, outer: side(Ri, foot + k, -1), inner: [[0, rb + e], [e, rb], [B - e, rb], [B, rb + e]], notch: { outer: -notch } }
+      ];
+    }
+    const { rb, ro, Rp, gr, h, Re, ef, foot, k, wall } = bearingGeo(p), m = B / 2, e = Math.min(0.4, 0.3 * wall);
+    // profilo scostato di d dal rullo, con lo smusso contro il piede d'elefante; f: mezza base della costola o della gola
+    const Rm = Re + h, side = (d, f) => [[0, Rm + d - (d ? -ef : ef)], [ef, Rm + d], [m - f, Rm + d], [m - f + h, Re + d], [m + f - h, Re + d], [m + f, Rm + d], [B - ef, Rm + d], [B, Rm + d - (d ? -ef : ef)]];
+    const race = side(gr, foot);
+    const out = [
+      { x: 0, y: 0, outer: [[0, ro - e], [e, ro], [B - e, ro], [B, ro - e]], inner: race.map(([z, r]) => [z, Rp + r]) },
+      { x: 0, y: 0, outer: race.map(([z, r]) => [z, Rp - r]), inner: [[0, rb + e], [e, rb], [B - e, rb], [B, rb + e]] }
+    ];
+    for (let i = 0; i < p.n; i++) {
+      const a = TAU * i / p.n;
+      out.push({ x: Rp * Math.cos(a), y: Rp * Math.sin(a), outer: side(0, foot + k) });
+    }
+    return out;
+  }
+  // angoli in ordine per la tacca a V: fondo in 0, bordi in ±a
+  function notchTheta(N, a) {
+    return Float64Array.from([0].concat(Array.from(lin(a, TAU - a, N - 2))));
+  }
+  function bearing(p) {
+    const NR = p.N >= 96 ? 192 : 96;
+    return merge(bearingParts(p).map(({ x, y, outer, inner, notch }) => {
+      const N = inner ? NR : p.N;
+      // tacca a V attorno all'angolo 0: segue il profilo, scavata nel materiale, e lo slicer ci mette la cucitura. Lo STEP, che serve al CAD, non la riporta.
+      const cut = notch && (notch.outer || notch.inner), a = cut ? (notch.w || 1.2) / 2 / (notch.w ? inner[1][1] : outer[3][1]) : 0, th = cut ? notchTheta(N, a) : null;
+      const ring = d => ([z, r]) => ringOf(N, z, t => r + (d && t < 1e-9 ? d : 0), th);
+      const g = build(outer.map(ring(cut && notch.outer)).concat(inner ? inner.slice().reverse().map(ring(cut && notch.inner)) : []), N, !!inner);
+      for (let i = 0; i < g.pos.length; i += 3) { g.pos[i] += x; g.pos[i + 1] += y; }
+      return { g, dx: 0 };
+    }));
   }
 
   // STL binario
@@ -462,6 +611,6 @@
     return { pos, idx };
   }
 
-  const api = { SYS, nutTrunc, thread, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, nut, washer, stl, prof };
+  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, nut, washer, stl, prof, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
   if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
 })(this);

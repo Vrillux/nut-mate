@@ -1,0 +1,36 @@
+# Changelog
+
+**English** · [Italiano](CHANGELOG.it.md)
+
+## 1.1.0
+
+Bearings, better threads and a plate to test your printer.
+
+### New
+
+- Bearing tab with three types: classic (two interlocking rings), roller (captive rollers) and plain bushing. Classic and roller bearings come off the printer already assembled, with no supports.
+- 20 standard bearing sizes from 623 to 6806 and 12 bushings with bores from 3 to 30 mm, plus custom sizes. With a 0.4 mm nozzle the roller type starts at 625.
+- Bearings export to STL, 3MF and STEP, and have their own seeds, such as `C-608-RUL-F4-S`.
+- Warnings when the rollers are too thin, too far apart or do not fit the chosen nozzle.
+- [testbenchmark.3mf](testbenchmark.3mf), a plate with bearings, screws and nuts at three clearances each. The [README](README.md#test-your-printer-first) explains how to read it.
+
+### Improved
+
+- Thread clearance is now the same on crests, roots and flanks. Before, the flanks got only half of it, or a quarter on trapezoidal threads.
+- With FDM profiles, less of the nut thread is trimmed on fine pitches, so more of it engages.
+- A small 45° fillet under the head strengthens the point where printed screws tend to snap.
+- Button heads and, with FDM profiles, hex heads start at 45°, so the edge does not hang over the first layer.
+- With FDM profiles, drives have a small lead-in and countersunk heads a small edge chamfer, to make up for elephant's foot.
+- The washer hole is chamfered on both sides.
+
+### Printed so far
+
+With a 0.4 mm nozzle: 608 classic from 0.25 to 0.40 mm (0.30 turned best), 608 roller at 0.20 and 0.25 mm (0.20 turned best), 6803 classic at 0.30 mm, and M4, M6, M8 and TR8 screws with their nuts. The other sizes and nozzles are calculated, not printed.
+
+### Upgrading
+
+Seeds from 1.0 still work. The parts come out slightly different because of the new threads.
+
+## 1.0.0
+
+First version: screws, nuts, washers and threaded rods in STL, 3MF and STEP.

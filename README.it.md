@@ -2,17 +2,18 @@
 
 [English](README.md) · **Italiano**
 
-Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Funziona nel browser, senza installare nulla.
+Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Funziona nel browser, senza installare nulla.
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)**
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.1](CHANGELOG.it.md)
 
 ## Cosa fa
 
 - **Filetti con elica vera**: metrici ISO (M2–M30), UNC e UNF (da #4 a 1"), trapezoidali (TR8–TR40). Anche sinistrorsi e a più principi.
 - **Teste**: esagonale, cilindrica, bombata, svasata. In più grani e barre filettate.
 - **Impronte**: brugola, Torx, croce e taglio.
+- **Cuscinetti**: classici e a rulli, stampati già montati, e boccole lisce. Misure dal 623 al 6806, oppure le tue.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
 - **Kit**: vite, dado e rondella in un solo file.
 - **Tre formati**: STL e 3MF per gli slicer, STEP per i CAD. Lo STEP contiene superfici vere (piani, cilindri, fianchi elicoidali) invece di triangoli, quindi si può misurare e modificare.
@@ -29,6 +30,38 @@ Generatore di viti, dadi, rondelle e barre filettate da stampare in 3D. Scegli l
 La modalità Avanzata, con la spiegazione di un'impostazione aperta:
 
 ![La modalità Avanzata con la spiegazione dell'impronta e una vite Torx](docs/avanzata.png)
+
+## Cuscinetti
+
+![Cuscinetto classico, cuscinetto a rulli e boccola liscia; i primi due sono tagliati per mostrare l'interno](docs/bearings.png)
+
+Si stampano in piano, in un pezzo solo e senza supporti. A stampa finita giri piano l'anello interno finché si libera. Gli anelli sono tagliati solo nell'immagine.
+
+| Tipo | Come funziona | Misure con ugello da 0,4 mm | Gioco con ugello da 0,4 mm |
+|---|---|---|---|
+| Classico | due anelli incastrati che strisciano | 20, dal 623 al 6806 | 0,30 mm |
+| A rulli | rulli prigionieri tra due anelli | 14, dal 625 al 6806 | 0,20 mm |
+| Boccola liscia | un anello liscio per un albero | 12, fori da 3 a 30 mm | 0,30 mm sul foro |
+
+![La scheda Cuscinetto con un 608 a rulli](docs/scheda-cuscinetto.png)
+
+## Prima prova la tua stampante
+
+[testbenchmark.3mf](testbenchmark.3mf) è un piatto per trovare il gioco adatto alla tua stampante. È pensato per un ugello da 0,4 mm, occupa circa 100 × 94 mm e si stampa in un'ora e mezza circa. Dentro non ci sono stampante né filamento: lo apri e scegli i tuoi.
+
+Le tacche sul fianco distinguono i pezzi. Due tacche indicano sempre il valore proposto da nut-mate.
+
+| Pezzi | 1 tacca | 2 tacche | 3 tacche |
+|---|---|---|---|
+| Cuscinetto 608 classico | 0,25 mm | 0,30 mm | 0,35 mm |
+| Cuscinetto 608 a rulli | 0,15 mm | 0,20 mm | 0,25 mm |
+| Vite M8 × 16 e dado | 0,2 mm | 0,3 mm | 0,4 mm |
+
+C'è anche una vite M5 con il suo dado, senza tacche, a 0,3 mm: serve a controllare il filetto più fine e se una brugola da 3 mm entra nella testa.
+
+Avvita ogni vite nel dado con lo stesso numero di tacche. Scegli il gioco più piccolo che gira libero senza ballare, poi inseriscilo in modalità Avanzata: si chiama Gioco filetto per viti e dadi, Gioco tra le parti per i cuscinetti.
+
+In OrcaSlicer ogni pezzo mantiene le sue impostazioni: 3 pareti, riempimento 100%, niente supporti e strati da 0,12 mm per i cuscinetti. Negli altri slicer controllale e, se serve, impostale a mano.
 
 ## Usarlo sul proprio computer
 
@@ -55,7 +88,7 @@ V-M8-L30-CIL-BRU-F4-S
 └ pezzo: vite
 ```
 
-Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado alto 7 mm. Per caricare un seed basta incollarlo nella sezione "Importa / esporta". I seed sono uguali in italiano e in inglese.
+Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado alto 7 mm. Un cuscinetto ha un seed più corto: `C-608-RUL-F4-S` è un 608 a rulli per ugello da 0,4 mm. Per caricare un seed basta incollarlo nella sezione "Importa / esporta". I seed sono uguali in italiano e in inglese.
 
 ## Com'è fatto
 
@@ -93,7 +126,9 @@ npm test
 
 ## Limiti
 
-- I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima una vite e un dado di prova.
+- I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima il [piatto di prova](#prima-prova-la-tua-stampante).
+- I cuscinetti sono per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.
+- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico e viti M4, M6, M8 e TR8 con i loro dadi. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
 - Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
 - Lo STEP richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
 - I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.

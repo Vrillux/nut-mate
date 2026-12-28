@@ -95,8 +95,8 @@
   }
 
   // Un solido: vertici e spigoli condivisi tra le facce, controllati alla fine
-  function solid(W, dx) {
-    const at = p => [p[0] + dx, p[1], p[2]], grid = new Map(), edges = new Map(), faces = [], Q = 1e-4, TOL = 1e-5;
+  function solid(W, dx, dy = 0) {
+    const at = p => [p[0] + dx, p[1] + dy, p[2]], grid = new Map(), edges = new Map(), faces = [], Q = 1e-4, TOL = 1e-5;
     function vertex(p) {
       const c = p.map(v => Math.round(v / Q));
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++)
@@ -116,7 +116,7 @@
       if (kind === 'line') {
         const d = b.p.map((v, i) => v - a.p[i]), l = Math.hypot(...d);
         curve = W.add(`LINE('',${W.pt(at(a.p))},${W.add(`VECTOR('',${W.dir(d.map(v => v / l))},1.)`)})`);
-      } else if (kind === 'circle') curve = W.add(`CIRCLE('',${W.ax([dx, 0, a.p[2]], [0, 0, 1], [1, 0, 0])},${real(Math.hypot(a.p[0], a.p[1]))})`);
+      } else if (kind === 'circle') curve = W.add(`CIRCLE('',${W.ax([dx, dy, a.p[2]], [0, 0, 1], [1, 0, 0])},${real(Math.hypot(a.p[0], a.p[1]))})`);
       else {
         const { op } = kind, cp = op.rows.map(r => mix(r, f));
         cp[0] = a.p; cp[cp.length - 1] = b.p;
@@ -157,7 +157,7 @@
       for (const l of edges.values()) for (const e of l) if (e.n !== 2 || e.use !== 0) throw new Error('STEP: solido non chiuso');
       return W.add(`MANIFOLD_SOLID_BREP('',${W.add(`CLOSED_SHELL('',${W.list(faces)})`)})`);
     }
-    return { at, edge, flip, face, plane, bsurf, cap, close, dx, W };
+    return { at, edge, flip, face, plane, bsurf, cap, close, dx, dy, W };
   }
 
   // ---------- superfici attorno all'asse, descritte sul piano (angolo, quota) ----------
@@ -306,10 +306,10 @@
         return inner ? es.reverse() : es;
       });
       let sf;
-      if (!f.tag && Math.abs(f.c) < 1e-9) sf = B.W.add(`CYLINDRICAL_SURFACE('',${B.W.ax([B.dx, 0, 0], [0, 0, 1], [1, 0, 0])},${real(f.a)})`);
+      if (!f.tag && Math.abs(f.c) < 1e-9) sf = B.W.add(`CYLINDRICAL_SURFACE('',${B.W.ax([B.dx, B.dy, 0], [0, 0, 1], [1, 0, 0])},${real(f.a)})`);
       else if (!f.tag) {
         const z = all.map(v => V[v][1]).reduce((a, b) => f.r(0, a) < f.r(0, b) ? a : b); // quota dove il cono è più stretto
-        sf = B.W.add(`CONICAL_SURFACE('',${B.W.ax([B.dx, 0, z], [0, 0, Math.sign(f.c)], [1, 0, 0])},${real(f.r(0, z))},${real(Math.atan(Math.abs(f.c)))})`);
+        sf = B.W.add(`CONICAL_SURFACE('',${B.W.ax([B.dx, B.dy, z], [0, 0, Math.sign(f.c)], [1, 0, 0])},${real(f.r(0, z))},${real(Math.atan(Math.abs(f.c)))})`);
       } else {
         const ts = all.map(v => V[v][0]), w = all.map(v => V[v][1] - f.sig * V[v][0]);
         const t0 = Math.min(...ts) - 0.01, t1 = Math.max(...ts) + 0.01, m = 0.02 * (Math.max(...w) - Math.min(...w)), w0 = Math.min(...w) - m, w1 = Math.max(...w) + m;
@@ -347,7 +347,7 @@
       if (!c) continue;
       const z0 = end ? H : 0, z1 = end ? zt : zb;
       const side = i => B.edge(seg([c[0] * Math.cos(i * S), c[0] * Math.sin(i * S), z0], corner(i, z1)), 'line');
-      const sf = B.W.add(`CONICAL_SURFACE('',${B.W.ax([B.dx, 0, z0], [0, 0, end ? -1 : 1], [1, 0, 0])},${real(c[0])},${real(Math.atan(c[1]))})`);
+      const sf = B.W.add(`CONICAL_SURFACE('',${B.W.ax([B.dx, B.dy, z0], [0, 0, end ? -1 : 1], [1, 0, 0])},${real(c[0])},${real(Math.atan(c[1]))})`);
       for (const i of [0, 3]) {
         const e = B.edge(arc(c[0], z0, i * S, (i + 3) * S), 'circle');
         let lp = [e, side((i + 3) % 6), ...[2, 1, 0].map(k => B.flip(rim(i + k, end))), B.flip(side(i))];
@@ -360,30 +360,36 @@
   }
 
   // Impronta scavata da z = 0 a z = dt; c = allargamento dovuto al gioco. Restituisce il bordo sulla faccia.
-  function pocket(B, drive, ds, ds2, dt, c) {
+  // ef: smusso a 45° all'ingresso, dove i lati si allontanano dall'asse
+  function pocket(B, drive, ds, ds2, dt, c0, ef) {
     const walls = []; // [punto(s), curva o segmento, normale verso l'asse]
-    const polygon = pts => pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; walls.push({ f: z => seg([...p, z], [...q, z]), n: [p[1] - q[1], q[0] - p[0]], p }); });
-    if (drive === 'hex') { const r = (ds / 2 + c) / Math.cos(Math.PI / 6); polygon([0, 1, 2, 3, 4, 5].map(i => [r * Math.cos(i * Math.PI / 3), r * Math.sin(i * Math.PI / 3)])); }
-    if (drive === 'slot') { const x = ds2 / 2 + c, y = ds / 2 + c; polygon([[x, -y], [x, y], [-x, y], [-x, -y]]); }
-    if (drive === 'cross') { const x = ds / 2 + c, y = ds2 / 2 + c; polygon([[x, -y], [x, y], [y, y], [y, x], [-y, x], [-y, y], [-x, y], [-x, -y], [-y, -y], [-y, -x], [y, -x], [y, -y]]); }
+    const off = z => c0 + Math.max(0, ef - z);
+    const polygon = at => at(c0).forEach((_, i, all) => {
+      const f = z => { const pts = at(off(z)); return seg([...pts[i], z], [...pts[(i + 1) % all.length], z]); }, p = all[i], q = all[(i + 1) % all.length], l = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      walls.push({ f, n: [(p[1] - q[1]) / l, (q[0] - p[0]) / l] });
+    });
+    if (drive === 'hex') polygon(c => { const r = (ds / 2 + c) / Math.cos(Math.PI / 6); return [0, 1, 2, 3, 4, 5].map(i => [r * Math.cos(i * Math.PI / 3), r * Math.sin(i * Math.PI / 3)]); });
+    if (drive === 'slot') polygon(c => { const x = ds2 / 2 + c, y = ds / 2 + c; return [[x, -y], [x, y], [-x, y], [-x, -y]]; });
+    if (drive === 'cross') polygon(c => { const x = ds / 2 + c, y = ds2 / 2 + c; return [[x, -y], [x, y], [y, y], [y, x], [-y, x], [-y, y], [-x, y], [-x, -y], [-y, -y], [-y, -x], [y, -x], [y, -y]]; });
     if (drive === 'torx') {
       // stessa curva dell'STL, percorsa con un parametro che resta regolare anche sulle punte
       const ro = ds / 2, ri = ds2 / 2;
-      const xy = u => { // u da 0 (valle) a 1 (punta) a 2 (valle successiva)
+      const xy = (u, c) => { // u da 0 (valle) a 1 (punta) a 2 (valle successiva)
         const f = (u - 0.5) * Math.PI, q = Math.sin(f), b = Math.acos(Math.max(-1, Math.min(1, Math.sign(q) * q * q))) / 6;
         const t = f < -Math.PI / 2 ? -Math.PI / 3 + b : f > Math.PI / 2 ? b : -b, r = ri + (ro - ri) * (1 + q) / 2 + c;
         return [r, t];
       };
-      for (let i = 0; i < 6; i++) for (const h of [0, 1]) walls.push({ f: z => s => { const [r, t] = xy(h + s), a = t + i * Math.PI / 3; return [r * Math.cos(a), r * Math.sin(a), z]; }, curve: true });
+      for (let i = 0; i < 6; i++) for (const h of [0, 1]) walls.push({ f: z => s => { const [r, t] = xy(h + s, off(z)), a = t + i * Math.PI / 3; return [r * Math.cos(a), r * Math.sin(a), z]; }, curve: true });
     }
     const open = [], floor = [], op = cubic(0, 1, 24);
-    walls.forEach((w, i) => {
-      const nx = walls[(i + 1) % walls.length], kind = w.curve ? { op } : 'line', g0 = w.f(0), g1 = w.f(dt);
-      const lo = B.edge(g0, kind), hi = B.edge(g1, kind), va = B.edge(seg(g0(0), g1(0)), 'line'), vb = B.edge(seg(nx.f(0)(0), nx.f(dt)(0)), 'line');
-      const sf = w.curve ? B.bsurf((s, z) => w.f(z)(s), op, poly1(0, dt))
-        : B.plane(g0(0), (l => [w.n[0] / l, w.n[1] / l, 0])(Math.hypot(...w.n)), [0, 0, 1]);
+    for (const [z0, z1] of ef ? [[0, ef], [ef, dt]] : [[0, dt]]) walls.forEach((w, i) => {
+      const nx = walls[(i + 1) % walls.length], kind = w.curve ? { op } : 'line', g0 = w.f(z0), g1 = w.f(z1), tilt = z1 === ef ? Math.SQRT1_2 : 0;
+      const lo = B.edge(g0, kind), hi = B.edge(g1, kind), va = B.edge(seg(g0(0), g1(0)), 'line'), vb = B.edge(seg(nx.f(z0)(0), nx.f(z1)(0)), 'line');
+      const sf = w.curve ? B.bsurf((s, z) => w.f(z)(s), op, poly1(z0, z1))
+        : tilt ? B.plane(g0(0), [w.n[0] * tilt, w.n[1] * tilt, -tilt], [w.n[1], -w.n[0], 0]) : B.plane(g0(0), [...w.n, 0], [0, 0, 1]);
       B.face(sf, [[B.flip(lo), va, hi, B.flip(vb)]], !w.curve);
-      open.push(B.flip(lo)); floor.push(hi);
+      if (z0 === 0) open.push(B.flip(lo));
+      if (z1 === dt) floor.push(hi);
     });
     B.cap(dt, false, [floor]);
     return open;
@@ -393,21 +399,23 @@
   const COT30 = Math.sqrt(3);
   function threadOf(p) {
     const tr = p.form === 'tr', st = Math.max(1, Math.round(p.starts || 1)), s = p.lh ? -1 : 1;
-    return { P: p.P, sig: s * p.P * st / TAU, phase: p.lh ? -st / 2 : 0, h: (tr ? 0.5 : 0.5413) * p.P, c: tr ? 0.366 : 0.125, f: tr ? 0.134 : 0.3125, top: 1 };
+    return { P: p.P, sig: s * p.P * st / TAU, phase: p.lh ? -st / 2 : 0, h: (tr ? 0.5 : 0.5413) * p.P, c: tr ? 0.366 : 0.125, gap: Gen.threadGap(p), f: tr ? 0.134 : 0.3125, top: 1 };
   }
   function boltSolid(W, dx, p) {
     const B = solid(W, dx), head = p.head || 'hex', headless = head === 'rod' || head === 'set', k = headless ? 0 : p.k, c = (p.g || 0) / 2;
-    const drive = head === 'hex' || head === 'rod' ? 'none' : (p.drive || 'none'), R = p.d / 2, o = threadOf(p), tip = Gen.coreTip(p) - c;
+    const drive = head === 'hex' || head === 'rod' ? 'none' : (p.drive || 'none'), R = p.d / 2, o = threadOf(p), { cr, dc } = o.gap, tip = Gen.coreTip(p) - cr;
     const L = head === 'csk' ? p.L - k : p.L, b = headless ? L : Math.min(p.b, L), top = k + L, cells = [];
     if (b < 1.6 * p.P) throw new Error('Per lo STEP il tratto filettato deve essere lungo almeno 1,6 passi.');
     // gambo: parte liscia, un passo in cui il filetto nasce, filetto pieno con la punta smussata
     let zt = top - b;
     if (zt - k < 1e-4) zt = k;
-    o.R = R - c; o.phase -= k / p.P;
+    o.R = R - cr; o.c -= dc; o.phase -= k / p.P;
     const end = linear(tip + top, 0, -1);
     if (headless) threadCells(cells, 0, top, o, [end, linear(tip, 0, 1)], 1);
     else {
-      if (zt > k) bandCells(cells, k, zt, linear(R - c, 0, 0));
+      const fr = head === 'csk' ? 0 : Gen.filletOf(p, L - b);
+      if (fr) bandCells(cells, k, k + fr, linear(R - cr + fr + k, 0, -1));
+      if (zt > k) bandCells(cells, k + fr, zt, linear(R - cr, 0, 0));
       threadCells(cells, zt, zt + p.P, { ...o, fade: zt }, [], 1);
       threadCells(cells, zt + p.P, top, o, [end], 1);
     }
@@ -416,17 +424,17 @@
     else {
       let rim;
       if (head === 'hex') {
-        const a = p.s / 2, rc = a / Math.cos(Math.PI / 6), r0 = 0.92 * a, zc = Math.min(k * 0.45, (rc - r0) / COT30);
+        const a = p.s / 2, rc = a / Math.cos(Math.PI / 6), r0 = 0.92 * a, zc = Math.min(k * 0.45, (rc - r0) / (p.nozzle > 0 ? 1 : COT30));
         const h = hexSide(B, a, k, [r0, (rc - r0) / zc], null);
         face = h.low; rim = h.high;
       } else {
         const R0 = p.dk / 2, rb = Gen.bottomR(head, p.dk, k), hc = [];
         if (head === 'cyl') { bandCells(hc, 0, R0 - rb, linear(rb, 0, 1)); bandCells(hc, R0 - rb, k, linear(R0, 0, 0)); }
-        if (head === 'csk') { const e = 0.08 * k, m = (R - R0) / (k - e), into = c === 0 ? cells : hc; bandCells(into, 0, e, linear(R0, 0, 0)); bandCells(into, e, k, linear(R0 - m * e, 0, m)); }
+        if (head === 'csk') { const e = 0.08 * k, m = (R - R0) / (k - e), into = cr === 0 ? cells : hc, ce = Gen.cskEdge(p); if (ce) bandCells(into, 0, ce, linear(R0 - ce, 0, 1)); bandCells(into, ce, e, linear(R0, 0, 0)); bandCells(into, e, k, linear(R0 - m * e, 0, m)); }
         if (head === 'button') {
-          const kd = 0.85 * k, dome = (t, f) => { const r = rb + (R0 - rb) * Math.sin(f); return [r * Math.cos(t), r * Math.sin(t), kd * (1 - Math.cos(f))]; };
-          const mer = cubic(0, 1, 12), side = t => B.edge(s => dome(t, s * Math.PI / 2), { op: mer }), sf = B.bsurf(dome, cubic(-0.01, Math.PI + 0.01, spans(Math.PI, R0)), cubic(0, Math.PI / 2, 12));
-          const sf2 = B.bsurf(dome, cubic(Math.PI - 0.01, TAU + 0.01, spans(Math.PI, R0)), cubic(0, Math.PI / 2, 12));
+          const D = Gen.dome(p.dk, k), kd = D.kd, dome = (t, f) => { const [z, r] = D.at(f); return [r * Math.cos(t), r * Math.sin(t), z]; };
+          const mer = cubic(0, 1, 12), side = t => B.edge(s => dome(t, D.f0 + s * (Math.PI / 2 - D.f0)), { op: mer }), sf = B.bsurf(dome, cubic(-0.01, Math.PI + 0.01, spans(Math.PI, R0)), cubic(D.f0, Math.PI / 2, 12));
+          const sf2 = B.bsurf(dome, cubic(Math.PI - 0.01, TAU + 0.01, spans(Math.PI, R0)), cubic(D.f0, Math.PI / 2, 12));
           face = [];
           SECT.forEach(([t0, t1], i) => { const lo = B.edge(arc(rb, 0, t0, t1), 'circle'); face.push(lo); B.face(i ? sf2 : sf, [[lo, side(t1 % TAU), B.flip(B.edge(arc(R0, kd, t0, t1), 'circle')), B.flip(side(t0))]], true); });
           bandCells(hc, kd, k, linear(R0, 0, 0));
@@ -438,17 +446,17 @@
       if (rim) B.cap(k, true, [rim, s.low]); else face = s.low;
     }
     const rims = [face];
-    if (drive !== 'none') rims.push(pocket(B, drive, p.ds, drive === 'slot' && !(p.ds2 > 0) ? Gen.slotLen(Gen.driveR(head, p.dk, k, p.dt), p.ds) : p.ds2, p.dt, c));
+    if (drive !== 'none') rims.push(pocket(B, drive, p.ds, drive === 'slot' && !(p.ds2 > 0) ? Gen.slotLen(Gen.driveR(head, p.dk, k, p.dt), p.ds) : p.ds2, p.dt, c, Gen.leadIn({ ...p, head, drive })));
     B.cap(0, false, rims);
     return B.close();
   }
   function nutSolid(W, dx, p) {
-    const B = solid(W, dx), m = p.m, cl = (p.g || 0) / 2, R = p.d / 2, a = p.s / 2, o = threadOf(p), w = p.nozzle > 0 ? p.nozzle : 0;
+    const B = solid(W, dx), m = p.m, R = p.d / 2, a = p.s / 2, o = threadOf(p), cl = o.gap.cr, w = p.nozzle > 0 ? p.nozzle : 0;
     const rc = a / Math.cos(Math.PI / 6), r0 = 0.92 * a, slope = w ? 1 : COT30;
     const zb = Math.min(m * 0.3, (rc - r0) / slope), zt = Math.min(m * 0.3, (rc - r0) / COT30);
     const out = hexSide(B, a, m, [r0, (rc - r0) / zb], [r0, (rc - r0) / zt]);
     const csk = Math.min(R + cl + 0.15 * p.P, r0 - 0.5), cskB = Math.min(csk + (w ? 0.2 : 0), r0 - 0.5);
-    o.R = R + cl; o.top = 1 - Gen.nutTrunc(p) / o.h;
+    o.R = R + cl; o.c += o.gap.dc; o.top = 1 - Gen.nutTrunc(p) / o.h;
     const cells = [];
     threadCells(cells, 0, m, o, [linear(cskB, 0, -1), linear(csk - m, 0, 1)], -1);
     const inn = lateral(B, cells, true);
@@ -459,17 +467,33 @@
   function washerSolid(W, dx, p) {
     const B = solid(W, dx), r1 = (p.w1 + (p.g || 0)) / 2, r2 = p.w2 / 2, h = p.wh, c = Math.min(0.15 * h, 0.2), oc = [], ic = [];
     bandCells(oc, 0, c, linear(r2 - c, 0, 1)); bandCells(oc, c, h - c, linear(r2, 0, 0)); bandCells(oc, h - c, h, linear(r2 - c + h, 0, -1));
-    bandCells(ic, 0, h, linear(r1, 0, 0));
+    bandCells(ic, 0, c, linear(r1 + c, 0, -1)); bandCells(ic, c, h - c, linear(r1, 0, 0)); bandCells(ic, h - c, h, linear(r1 + c - h, 0, 1));
     const out = lateral(B, oc, false), inn = lateral(B, ic, true);
     B.cap(0, false, [out.low, inn.low]); B.cap(h, true, [out.high, inn.high]);
     return B.close();
   }
 
-  // parts: [{ kind: 'bolt' | 'nut' | 'washer', p, dx }], con gli stessi parametri di Gen.bolt, Gen.nut e Gen.washer
+  // cuscinetto o boccola: un solido per ogni anello e per ogni rullo
+  const bearingSolids = (W, dx, p) => Gen.bearingParts(p).map(({ x, y, outer, inner }) => {
+    const B = solid(W, dx + x, y), side = (pts, inn) => {
+      const cells = [];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [z0, r0] = pts[i], [z1, r1] = pts[i + 1], m = (r1 - r0) / (z1 - z0);
+        bandCells(cells, z0, z1, linear(r0 - m * z0, 0, m));
+      }
+      return lateral(B, cells, inn);
+    };
+    const o = side(outer, false), i = inner && side(inner, true);
+    B.cap(0, false, i ? [o.low, i.low] : [o.low]);
+    B.cap(p.B, true, i ? [o.high, i.high] : [o.high]);
+    return B.close();
+  });
+
+  // parts: [{ kind: 'bolt' | 'nut' | 'washer' | 'bearing', p, dx }], con gli stessi parametri delle funzioni di Gen
   function step(parts, title) {
     const W = writer(), name = String(title || 'nut-mate').replace(/[^\x20-\x7e]/g, '_').replace(/'/g, "''");
-    const make = { bolt: boltSolid, nut: nutSolid, washer: washerSolid };
-    const solids = parts.map(x => make[x.kind](W, x.dx || 0, x.p)), A = W.add;
+    const make = { bolt: boltSolid, nut: nutSolid, washer: washerSolid, bearing: bearingSolids };
+    const solids = parts.flatMap(x => make[x.kind](W, x.dx || 0, x.p)), A = W.add;
     const app = A("APPLICATION_CONTEXT('automotive design')");
     A(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,${app})`);
     const prod = A(`PRODUCT('${name}','${name}','',(${A(`PRODUCT_CONTEXT('',${app},'mechanical')`)}))`);

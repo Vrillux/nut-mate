@@ -38,7 +38,7 @@ for (const [sys, S] of Object.entries(Gen.SYS)) for (const row of S.rows) {
   for (const head of ['hex', 'cyl', 'button', 'csk', 'set', 'rod'])
     for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot']) {
       const L = Math.max(8, row.d * 1.5 + (head === 'csk' ? row.d : 0));
-      const p = { ...base, g: 0.3, L, b: Math.min(L, row.d), head, drive, ...Gen.headDefaults(row, head, drive, 0.3, S.form) };
+      const p = { ...base, g: 0.3, nozzle: 0.4, L, b: Math.min(L, row.d), head, drive, ...Gen.headDefaults(row, head, drive, 0.3, S.form) };
       check(`${sys} ${row.name} ${head}/${drive}`, () => {
         const e = Gen.checkHead(p);
         if (e.length) throw new Error(e.join(' '));
@@ -46,6 +46,56 @@ for (const [sys, S] of Object.entries(Gen.SYS)) for (const row of S.rows) {
       });
     }
 }
+
+// cuscinetti e boccole: ogni solido chiuso, pezzi separati, rulli prigionieri
+const PRINT = [[0.2, 0.15, 0.2], [0.3, 0.2, 0.4], [0.3, 0.25, 0.4], [0.3, 0.3, 0.4], [0.4, 0.35, 0.6], [0.5, 0.45, 0.8], [0.1, 0.2, 0], [0, 0.1, 0]];
+let made = 0;
+for (const [kind, rows] of Object.entries(Gen.BEARINGS)) for (const row of rows) for (const [g, c, nozzle] of PRINT) {
+  const p = { ...row, kind, g, c, nozzle, N: 48 }, name = `${kind} ${row.name}, ugello ${nozzle}, gioco ${g}`;
+  if (kind === 'roller') { p.rd = Gen.rollerSize(p); p.n = Gen.maxRollers(p); }
+  if (Gen.checkBearing(p).length) { if (nozzle <= 0.4 && row.D > 16 && (kind !== 'roller' || (row.D - row.b > 11 && c <= 0.25))) errors.push(`${name}: misura rifiutata`); continue; }
+  made++;
+  check(name, () => Gen.bearing(p));
+  if (kind === 'bush') continue;
+  if (kind === 'classic') { // distanza minima tra i due profili = gioco, e costola più alta del gioco
+    const [out, inn] = Gen.bearingParts(p);
+    const far = (q, pts) => Math.min(...pts.slice(1).map((b, i) => { const a = pts[i], d = [b[0] - a[0], b[1] - a[1]], s = Math.max(0, Math.min(1, ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); return Math.hypot(a[0] + s * d[0] - q[0], a[1] + s * d[1] - q[1]); }));
+    const gap = Math.min(...out.inner.map(q => far(q, inn.outer)), ...inn.outer.map(q => far(q, out.inner)));
+    if (Math.abs(gap - c) > 1e-6) errors.push(`${name}: gioco ${gap}, atteso ${c}`);
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], flank = far(mid(out.inner[2], out.inner[3]), inn.outer);
+    if (Math.abs(flank - c) > 1e-6) errors.push(`${name}: gioco sui fianchi ${flank}, atteso ${c}`);
+    if (Math.max(...inn.outer.map(q => q[1])) <= Math.min(...out.inner.map(q => q[1])) + c) errors.push(`${name}: gli anelli possono separarsi`);
+    continue;
+  }
+  const [out, inn, ...rol] = Gen.bearingParts(p), R = Math.hypot(rol[0].x, rol[0].y), roll = rol[0].outer;
+  const dist = (P, Q) => { // distanza minima tra due profili
+    const one = (A, C) => Math.min(...A.map(q => Math.min(...C.slice(1).map((b, i) => { const a = C[i], d = [b[0] - a[0], b[1] - a[1]], s = Math.max(0, Math.min(1, ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); return Math.hypot(a[0] + s * d[0] - q[0], a[1] + s * d[1] - q[1]); }))));
+    return Math.min(one(P, Q), one(Q, P));
+  };
+  const toOut = out.inner.map(([z, r]) => [z, r - R]), toInn = inn.outer.map(([z, r]) => [z, R - r]), gr = 0.8 * c;
+  for (const race of [toOut, toInn]) {
+    if (Math.abs(dist(roll, race) - gr) > 1e-6) errors.push(`${name}: gioco ${dist(roll, race)}, atteso ${gr}`);
+    const mid = [(roll[2][0] + roll[3][0]) / 2, (roll[2][1] + roll[3][1]) / 2], fl = dist([mid, mid], race);
+    if (Math.abs(fl - c) > 1e-6) errors.push(`${name}: gioco sui fianchi ${fl}, atteso ${c}`);
+  }
+  const free = 2 * R * Math.sin(Math.PI / p.n) - p.rd;
+  if (free < c - 1e-9) errors.push(`${name}: rulli troppo vicini`);
+  if (free > c + 0.03) errors.push(`${name}: ${free.toFixed(2)} mm tra i rulli, possono inclinarsi`); // nel 608 con 0,65 mm si sdraiavano
+  // anche con l'anello interno spostato tutto da un lato (4 volte il gioco), le costole restano dentro la gola del rullo
+  if (p.rd / 2 - Math.min(...roll.map(q => q[1])) < 4 * gr + 0.05) errors.push(`${name}: i rulli possono uscire`);
+}
+// il raccordo sotto la testa deve entrare nel foro della rondella
+for (const S of Object.values(Gen.SYS)) for (const r of S.rows) for (const g of [0, 0.1, 0.2, 0.3, 0.4, 0.5]) {
+  if (!r.w1) continue;
+  const p = { ...r, form: S.form, g }, f = Gen.filletOf(p, 99), hole = (r.w1 + g) / 2 + Math.min(0.15 * r.wh, 0.2);
+  if (r.d / 2 + f - Gen.threadGap(p).cr > hole + 1e-9) errors.push(`${r.name} g${g}: il raccordo tocca la rondella`);
+}
+// il classico 6803 deve restare uguale a bearing_6803_improved.scad (profili [z, r])
+const ref = [[[0, 11.62], [0.5, 11.12], [0.94, 11.12], [2, 10.06], [3, 10.06], [4.06, 11.12], [4.5, 11.12], [5, 11.62]], [[0, 10.32], [0.5, 10.82], [0.816, 10.82], [1.876, 9.76], [3.124, 9.76], [4.184, 10.82], [4.5, 10.82], [5, 10.32]]];
+const c6803 = Gen.bearingParts({ kind: 'classic', b: 17, D: 26, B: 5, g: 0, o: 0.1, c: 0.3, nozzle: 0.4, N: 48 });
+[c6803[0].inner, c6803[1].outer].forEach((pts, i) => pts.forEach((q, j) => { const d = Math.hypot(q[0] - ref[i][j][0], q[1] - ref[i][j][1]); if (d > 0.005) errors.push(`6803 classico: punto ${i}.${j} diverso di ${d.toFixed(3)} mm`); }));
+if (Math.abs(c6803[0].outer[1][1] - 13.05) > 1e-9 || Math.abs(c6803[1].inner[1][1] - 8.5) > 1e-9) errors.push('6803 classico: foro o esterno errati');
+if (made < 220) errors.push(`solo ${made} cuscinetti generati`);
 
 // dimensioni di un pezzo noto e formato del file
 const m8 = Gen.SYS.metric.rows.find(r => r.name === 'M8');
