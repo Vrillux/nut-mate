@@ -366,6 +366,11 @@
   // p: d, P, L, b, N, head (hex|cyl|button|csk), drive (none|hex|torx|cross|slot)
   //    esagonale: s, k · rotonde: dk, k, ds, dt. Per la svasata L è la lunghezza totale.
   function bolt(p) {
+    const g = build(boltRings(p).rings, p.N, false);
+    return p.lh ? mirror(g) : g;
+  }
+  // Anelli della vite dal basso all'alto; i primi np formano l'impronta, dal fondo verso l'esterno.
+  function boltRings(p) {
     const { d, P, N } = p, head = p.head || 'hex', drive = head === 'hex' || head === 'rod' ? 'none' : (p.drive || 'none');
     const { cr, dc } = threadGap(p), th = thread(p.form, P, N, p.starts, -dc), h = th.h, R = d / 2, rings = [], ef = leadIn({ ...p, head, drive });
     const headless = head === 'rod' || head === 'set', k = headless ? 0 : p.k, c = (p.g || 0) / 2;
@@ -406,8 +411,110 @@
     let zl = zt > 1e-9 ? (fr ? [0, fr] : [0]).concat(grid(zt, L, dz)) : grid(0, L, dz);
     if (head === 'csk' && cr === 0) zl = zl.slice(1); // il cono finisce già sul diametro del gambo
     for (const zs of zl) rings.push(ringOf(N, k + zs, t => shaft(zs, t)));
-    const g = build(rings, N, false);
-    return p.lh ? mirror(g) : g;
+    return { rings, np: drive === 'none' ? 0 : ef ? 3 : 2 };
+  }
+
+  // ---------- vite in due metà ----------
+  // Tagliata lungo l'asse e stampata sdraiata: gli strati corrono lungo la vite, che non si spezza più tra uno e l'altro.
+  // Fori per gli spinotti che allineano le metà: spezzoni di filamento da 1,75 mm. null se nel nocciolo non c'è posto.
+  function splitPins(p) {
+    const headless = p.head === 'rod' || p.head === 'set', dt = p.drive && p.drive !== 'none' && p.head !== 'hex' && p.head !== 'rod' ? p.dt : 0;
+    const H = headless || p.head === 'csk' ? p.L : p.k + p.L, core = p.d / 2 - (p.form === 'tr' ? 0.5 : 0.5413) * p.P - threadGap(p).cr;
+    const r = 1, mouth = r + (p.nozzle > 0 ? 0.3 : 0.1), depth = Math.min(3, core - 0.8); // sul fondo restano 0,8 mm
+    const a = dt + mouth + 1.2, b = H - mouth - 1.2 - 0.6 * p.P;
+    if (depth < 1.5 || core - mouth < 0.8 || b < a) return null;
+    const n = b - a < 2 * mouth + 2 ? 1 : Math.max(2, Math.ceil((b - a) / 30) + 1);
+    return { r, mouth, depth, z: n === 1 ? [(a + b) / 2] : lin(a, b, n - 1), len: Math.floor((2 * depth - 0.4) * 2) / 2 };
+  }
+  // Triangoli di un poligono monotono in quota: out ed inn sono i due bordi [raggio, quota, indice] dal basso all'alto.
+  // A parità di quota viene prima il punto più lontano dall'asse.
+  function monotone(out, inn, tri) {
+    const V = [];
+    for (let i = 0, j = 0; i < out.length || j < inn.length;) {
+      const a = out[i], b = inn[j], first = !b || (a && (a[1] < b[1] || (a[1] === b[1] && a[0] >= b[0])));
+      V.push(first ? { q: a, o: true } : { q: b, o: false });
+      if (first) i++; else j++;
+    }
+    const put = (a, b, c, o) => o ? tri(a.q[2], b.q[2], c.q[2]) : tri(b.q[2], a.q[2], c.q[2]);
+    let st = [V[0], V[1]];
+    for (let i = 2; i < V.length; i++) {
+      const v = V[i], top = st[st.length - 1];
+      if (v.o !== top.o || i === V.length - 1) {
+        for (let k = 0; k + 1 < st.length; k++) put(st[k], st[k + 1], v, top.o);
+        st = [top, v];
+      } else {
+        let last = st.pop();
+        while (st.length) {
+          const a = st[st.length - 1].q, b = last.q, c = v.q, x = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+          if ((v.o ? x : -x) < 1e-9) break;
+          put(st[st.length - 1], last, v, v.o);
+          last = st.pop();
+        }
+        st.push(last, v);
+      }
+    }
+  }
+  // Le due metà già sdraiate sul piano di taglio (z = 0), con l'asse della vite lungo Y. w: larghezza massima.
+  function splitBolt(p) {
+    const { rings, np } = boltRings(p), N = p.N, M = rings.length, n = N / 2, H = rings[M - 1].z, pins = splitPins(p);
+    const at = (g, j) => g.t ? g.t[j % N] : TAU * (j % N) / N, exact = j => rings.every(g => Math.abs(at(g, j) - TAU * j / N) < 1e-9);
+    // il taglio passa dove ogni anello ha un punto: a 0°, oppure a 45° o 90° se lì ci sono gli spigoli dell'impronta
+    const j0 = [0, N / 8, N / 4].find(j => exact(j) && exact(j + n));
+    if (j0 === undefined) throw new Error('taglio non allineato');
+    // Bordo del taglio rientrato: è il primo strato, e schiacciandosi sporgerebbe dal filetto (solo FDM)
+    const e = p.nozzle > 0 ? Math.min(0.2, 0.04 * p.d) : 0;
+    const inset = (h, k) => {
+      const j = j0 + h * n + k; // campione sul taglio
+      if (!np) return () => e;
+      const wall = Math.min(...rings.slice(np).filter(g => g.z <= p.dt + 1e-9).map(g => g.r[j % N])) - Math.max(...rings.slice(0, np).map(g => g.r[j % N]));
+      const thin = Math.max(0, Math.min(e, (wall - 0.4) / 2)); // attorno all'impronta non assottiglia la parete
+      return i => i < np ? -thin : rings[i].z <= p.dt + 1e-9 ? thin : e;
+    };
+    let w = 0;
+    const half = h => {
+      const s = j0 + h * n, pos = [], idx = [], W = n + 1, cut = [inset(h, 0), inset(h, n)], y0 = H / 2;
+      const add = (x, z, up) => { pos.push(x, y0 - z, up); w = Math.max(w, Math.abs(x)); return pos.length / 3 - 1; };
+      const tri = (a, b, c) => idx.push(a, b, c);
+      rings.forEach((g, i) => {
+        for (let j = 0; j <= n; j++) {
+          const r = g.r[(s + j) % N];
+          if (j === 0) add(r - cut[0](i), g.z, 0);
+          else if (j === n) add(cut[1](i) - r, g.z, 0);
+          else { const a = at(g, s + j) - TAU * s / N; add(r * Math.cos(a), g.z, r * Math.sin(a)); }
+        }
+      });
+      for (let i = 0; i + 1 < M; i++) for (let j = 0; j < n; j++) {
+        const a = i * W + j, b = a + 1, d = a + W, c = d + 1;
+        tri(a, b, c); tri(a, c, d);
+      }
+      const c0 = add(0, rings[0].z, 0), c1 = add(0, H, 0), o = (M - 1) * W;
+      for (let j = 0; j < n; j++) { tri(c0, j + 1, j); tri(o + j, o + j + 1, c1); }
+      // faccia del taglio: bordo esterno da una parte, impronta, asse e fori dall'altra
+      const K = 24, holes = (pins ? pins.z : []).map(z => {
+        const ring = (r, up) => Array.from({ length: K }, (_, k) => { const a = TAU * k / K - Math.PI / 2; return add(k % (K / 2) ? r * Math.cos(a) : 0, z + r * Math.sin(a), up); });
+        const m = ring(pins.mouth, 0), v = ring(pins.r, pins.mouth - pins.r), f = ring(pins.r, pins.depth), c = add(0, z, pins.depth);
+        for (let k = 0; k < K; k++) {
+          const q = (k + 1) % K;
+          tri(m[k], m[q], v[q]); tri(m[k], v[q], v[k]);
+          tri(v[k], v[q], f[q]); tri(v[k], f[q], f[k]);
+          tri(f[k], f[q], c);
+        }
+        return m;
+      });
+      for (const side of [0, 1]) {
+        const pt = i => [Math.abs(pos[3 * i]), y0 - pos[3 * i + 1], i], col = side ? n : 0, out = [], inn = [];
+        for (let i = np; i < M; i++) out.push(pt(i * W + col));
+        for (let i = np - 1; i >= 0; i--) inn.push(pt(i * W + col));
+        inn.push(pt(c0));
+        for (const m of holes) for (let k = 0; k <= K / 2; k++) inn.push(pt(m[side ? (K - k) % K : k]));
+        inn.push(pt(c1));
+        monotone(out, inn, side ? (a, b, c) => tri(b, a, c) : tri);
+      }
+      const g = { pos: Float32Array.from(pos), idx: Uint32Array.from(idx) };
+      return p.lh ? mirror(g) : g;
+    };
+    const parts = [half(0), half(1)];
+    return { parts, w: 2 * w, pins };
   }
 
   // Dado esagonale (ISO 4032): smussi a 30° su entrambe le facce, svasatura a 90° del foro.
@@ -611,6 +718,6 @@
     return { pos, idx };
   }
 
-  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, nut, washer, stl, prof, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
+  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, splitBolt, splitPins, nut, washer, stl, prof, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
   if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
 })(this);

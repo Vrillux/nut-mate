@@ -339,6 +339,8 @@ header{position:relative}
       <input id="g" type="number" min="0" max="2" step="0.05" inputmode="decimal">
     </label>
     <p class="msg full" id="profHint"></p>
+    <label class="chk full" data-show="bolt head"><input id="split" type="checkbox"> Vite in due metà</label>
+    <p class="msg full" id="splitHint" hidden></p>
   </fieldset>
 
   <fieldset class="adv" data-show="bolt head nut bearing">
@@ -635,7 +637,7 @@ header{position:relative}
   // in Standard l'impronta segue la norma e si adatta al gioco
   $('prof').addEventListener('change', () => { applyProfile(); if (!S.adv) fillDrive(); vis(); regen(); });
   $('g').addEventListener('input', () => { $('prof').value = 'custom'; vis(); });
-  for (const id of ['kitNut', 'kitWasher']) $(id).addEventListener('change', () => regen(true));
+  for (const id of ['kitNut', 'kitWasher', 'split']) $(id).addEventListener('change', () => regen(true));
   $('full').addEventListener('change', () => { $('b').disabled = $('full').checked; regen(); });
   for (const id of ['P', 'L', 'b', 's', 'ns', 'k', 'm', 'dk', 'ds', 'ds2', 'dt', 'w1', 'w2', 'wh', 'q', 'g', 'starts']) $(id).addEventListener('input', () => regen());
 
@@ -683,6 +685,7 @@ header{position:relative}
     p.nozzle = PROFILES[$('prof').value]?.w ?? (p.g >= 0.2 ? 0.4 : 0); // ugello FDM: ottimizza il dado per la stampa
     p.kitNut = p.part === 'bolt' && $('kitNut').checked;
     p.kitWasher = p.part === 'bolt' && $('kitWasher').checked;
+    p.split = p.part === 'bolt' && $('split').checked;
     p.b = $('full').checked ? p.L : Math.min(num('b'), p.L);
     const e = [];
     if (!(p.d > 0)) e.push('Diametro non valido.');
@@ -712,6 +715,7 @@ header{position:relative}
       notes.push(grip <= 0
         ? t('Con gioco {0} mm il filetto di questa misura non fa presa: usa la resina o riduci il gioco in Avanzata.', fmt(p.g))
         : t('Con gioco {0} mm il filetto fa poca presa ({1} mm): va bene per prove, non per serraggi.', fmt(p.g), fmt(grip)));
+    if (p.split && p.d < 5) notes.push(t('Le due metà di una vite così piccola sono molto sottili e fragili: da M5 in su vengono meglio.'));
     p.note = notes.join(' ');
     p.errs = e;
     return p;
@@ -918,6 +922,7 @@ header{position:relative}
   function buildGeo(p) {
     // un solo oggetto: lo slicer non deve separare i rulli dagli anelli
     if (p.part === 'bearing') { const g = Gen.bearing(p); return { g, kit: '', pieces: [{ g, dx: 0, kind: 'bearing', p }] }; }
+    if (p.split) return buildSplit(p);
     let g = p.part === 'bolt' ? Gen.bolt(p) : p.part === 'nut' ? Gen.nut(p) : Gen.washer(p);
     let kit = '';
     const pieces = [{ g, dx: 0, kind: p.part, p }];
@@ -928,6 +933,16 @@ header{position:relative}
       g = Gen.merge(pieces);
     }
     return { g, kit, pieces };
+  }
+  // vite in due metà sdraiate, una accanto all'altra. Lo STEP, che serve al CAD, riporta la vite intera (whole).
+  function buildSplit(p) {
+    const { parts, w, pins } = Gen.splitBolt(p), step = w + 4, whole = [{ g: null, dx: 0, kind: 'bolt', p }];
+    const pieces = parts.map((g, i) => ({ g, dx: i * step, kind: 'half' + (i + 1), p }));
+    let x = step + w / 2, kit = '';
+    const next = (g, r, kind, q) => { x += 4 + r; const o = { g, dx: x, kind, p: q }; pieces.push(o); whole.push(o); x += r; };
+    if (p.kitNut) { const q = { ...p, s: p.ns }; next(Gen.nut(q), p.ns / Math.sqrt(3), 'nut', q); kit += t(' + dado'); }
+    if (p.kitWasher) { next(Gen.washer(p), p.w2 / 2, 'washer', p); kit += t(' + rondella'); }
+    return { g: Gen.merge(pieces), kit, pieces, whole, pins };
   }
   // nome del filetto: M8, M8 × 1, 1/4"-20 UNC, TR8×8 (P2), con LH se sinistrorso
   function threadName(p) {
@@ -961,8 +976,8 @@ header{position:relative}
       const name = p.head === 'rod' ? t('Barra {0}', `${thr} × ${fmt(p.L)}`) : p.head === 'set' ? t('Grano {0}', `${thr} × ${fmt(p.L)}`) : `${thr} × ${fmt(p.L)}`;
       const desc = p.head === 'rod' ? `${t('Barra filettata')} · ${norm || H[1]}` : p.head === 'set' ? `${t('Grano')}${dr ? ' · ' + dr : ''} · ${norm || H[1]}`
         : `${t('Vite {0}', t(H[0]))}${dr ? ' · ' + dr : ''} · ${norm || H[1]}`;
-      const file = `${kit ? 'kit' : t(p.head === 'rod' ? 'barra' : p.head === 'set' ? 'grano' : 'vite')}_${slug(thr)}x${p.L}${p.headless ? '' : '_' + t(H[2])}${hasDr && dr ? '_' + slug(dr.toLowerCase()) : ''}${p.kitNut ? '_' + t('dado') : ''}${p.kitWasher ? '_' + t('rondella') : ''}${gs}.stl`;
-      return { name, desc: desc + kit, file, stats: [[t('Altezza totale'), fmt(tot) + ' mm'], core, [t('Filetto'), fmt(p.headless ? p.L : Math.min(p.b, p.head === 'csk' ? p.L - p.k : p.L)) + ' mm']] };
+      const file = `${kit ? 'kit' : t(p.head === 'rod' ? 'barra' : p.head === 'set' ? 'grano' : 'vite')}_${slug(thr)}x${p.L}${p.headless ? '' : '_' + t(H[2])}${hasDr && dr ? '_' + slug(dr.toLowerCase()) : ''}${p.kitNut ? '_' + t('dado') : ''}${p.kitWasher ? '_' + t('rondella') : ''}${p.split ? '_' + t('due-meta') : ''}${gs}.stl`;
+      return { name, desc: desc + (p.split ? ' · ' + t('in due metà') : '') + kit, file, stats: [[t('Altezza totale'), fmt(tot) + ' mm'], core, [t('Filetto'), fmt(p.headless ? p.L : Math.min(p.b, p.head === 'csk' ? p.L - p.k : p.L)) + ' mm']] };
     }
     if (p.part === 'nut') return {
       name: t('Dado {0}', thr), desc: `${t('Dado esagonale')} · ${p.sys === 'metric' ? 'ISO 4032' : p.sys === 'tr' ? 'ISO 2904' : 'ASME B18.2.2'}`,
@@ -987,8 +1002,12 @@ header{position:relative}
     $('note').hidden = !p.note || !!p.errs.length;
     $('note').textContent = p.note;
     if (p.errs.length) return;
-    const { g, kit, pieces } = buildGeo(p), D = describe(p, kit);
-    S.geo = g; S.file = D.file.replace(/\.stl$/, ''); S.pieces = pieces;
+    const { g, kit, pieces, whole, pins } = buildGeo(p), D = describe(p, kit);
+    S.geo = g; S.file = D.file.replace(/\.stl$/, ''); S.pieces = pieces; S.whole = whole;
+    $('splitHint').hidden = !p.split;
+    if (p.split) $('splitHint').textContent = pins
+      ? t('Si stampano sdraiate, senza supporti. Per unirle usa la colla e {0} pezzetti di filamento da 1,75 mm, lunghi {1} mm, nei fori interni.', pins.z.length, fmt(pins.len))
+      : t('Si stampano sdraiate, senza supporti. Per unirle usa la colla e avvita il dado mentre asciuga, così restano allineate.');
     $('name').textContent = D.name;
     $('desc').textContent = D.desc;
     const tri = g.idx.length / 3, kb = (84 + 50 * tri) / 1024;
@@ -1023,9 +1042,9 @@ header{position:relative}
   function dlLabel() { $('dlText').textContent = t('Scarica {0}', S.format.toUpperCase()); }
   async function makeFile(f) {
     if (f === 'stl') return new Blob([Gen.stl(S.geo, S.file)], { type: 'model/stl' });
-    const names = { bolt: t('Vite'), nut: t('Dado'), washer: t('Rondella'), bearing: t('Cuscinetto') };
+    const names = { bolt: t('Vite'), nut: t('Dado'), washer: t('Rondella'), bearing: t('Cuscinetto'), half1: t('Metà vite {0}', 1), half2: t('Metà vite {0}', 2) };
     if (f === '3mf') return new Blob([await Gen.threemf(S.pieces.map(x => ({ ...x, name: names[x.kind] })), S.file)], { type: 'model/3mf' });
-    return new Blob([Gen.step(S.pieces, S.file)], { type: 'model/step' });
+    return new Blob([Gen.step(S.whole || S.pieces, S.file)], { type: 'model/step' });
   }
   $('fmt').addEventListener('click', e => { const f = e.target.closest('button')?.dataset.f; if (f) setFormat(f); });
   $('dl').addEventListener('click', async () => {
@@ -1033,7 +1052,7 @@ header{position:relative}
     const f = S.format, name = `${S.file}.${f}`;
     S.busy = true;
     if (f !== 'stl') { $('msg').textContent = t('Preparo il file…'); await new Promise(r => setTimeout(r, 30)); }
-    try { saveFile(name, await makeFile(f), $('msg')); }
+    try { await saveFile(name, await makeFile(f), $('msg')); if (f === 'step' && S.whole) $('msg').textContent += ' ' + t('Lo STEP contiene la vite intera.'); }
     catch (e) { $('msg').textContent = /^Per lo STEP/.test(e.message) ? t(e.message) : t('Non riesco a creare il file {0} per questa misura: prova un altro formato.', f.toUpperCase()); }
     S.busy = false;
   });
@@ -1091,7 +1110,7 @@ header{position:relative}
     drive: { hex: 'BRU', torx: 'TRX', cross: 'CRO', slot: 'TAG', none: 'NOI' },
     prof: { fdm2: 'F2', fdm4: 'F4', fdm6: 'F6', fdm8: 'F8', resin: 'RES', none: 'NOM', custom: 'PER' },
     mode: { 0: 'S', 1: 'A' },
-    flag: { lh: 'SX', full: 'TF', kitNut: 'KD', kitWasher: 'KR' }
+    flag: { lh: 'SX', full: 'TF', kitNut: 'KD', kitWasher: 'KR', split: 'DM' }
   };
   const SYSP = { metric: 'M', unc: 'UNC', unf: 'UNF', tr: 'TR' };
   // quote: chiave del codice → campo (il valore segue in mm, col punto decimale)
@@ -1194,6 +1213,7 @@ header{position:relative}
       else if (t === 'TF') c.flags |= 4;
       else if (t === 'KD') c.flags |= 8;
       else if (t === 'KR') c.flags |= 16;
+      else if (t === 'DM') c.flags |= 32;
       else if ((m = /^L(\d+(?:\.\d+)?)$/.exec(t))) c.L = +m[1];
       else if ((m = /^(M|UNC|UNF|TR)D(\d+(?:\.\d+)?)$/.exec(t))) { c.sys = flip(SYSP)[m[1]]; c.size = 'custom'; c.ov.d = +m[2]; }
       else if ((m = /^([a-z]+)(\d+(?:\.\d+)?)$/.exec(t)) && QUOTE[m[1]]) c.ov[QUOTE[m[1]]] = +m[2];
@@ -1226,6 +1246,7 @@ header{position:relative}
     if (c.size === 'custom') $('d').value = c.ov.d;
     applySize();
     if (c.tool) $('tool').value = c.tool;
+    autoB(); // senza il codice fil vale la norma, non il tratto della vite precedente
     for (const id of ['starts', 'b', 's', 'k', 'dk', 'ds', 'ds2', 'dt', 'ns', 'm', 'w1', 'w2', 'wh']) put(id, c.ov[id]);
     if (c.ov.P !== undefined) {
       $('P').value = c.ov.P;
@@ -1234,7 +1255,7 @@ header{position:relative}
     }
     $('P').disabled = $('pitchSel').value !== 'custom';
     $('lh').checked = !!(c.flags & 2); $('full').checked = !!(c.flags & 4);
-    $('kitNut').checked = !!(c.flags & 8); $('kitWasher').checked = !!(c.flags & 16);
+    $('kitNut').checked = !!(c.flags & 8); $('kitWasher').checked = !!(c.flags & 16); $('split').checked = !!(c.flags & 32);
     $('b').disabled = $('full').checked;
     fillSizes(); vis();
     setType(c.tab);
@@ -1319,6 +1340,7 @@ header{position:relative}
     bo: () => t('Quanto si allarga l\'esterno per tenerlo a pressione nella sede. Se non entra riducila.'),
     prof: () => S.type === 'bearing' ? t('Scegli l\'ugello o il tipo della tua stampante: il gioco e la misura dei rulli si regolano da soli.') : t('Scegli l\'ugello o il tipo della tua stampante: gioco e qualità si regolano da soli, così vite e dado si avvitano dopo la stampa.'),
     g: () => t('Lo spazio lasciato tra vite e dado. Se si avvita a fatica aumentalo, se balla riducilo.'),
+    split: () => t('Divide la vite per il lungo e stampa le due metà sdraiate. Gli strati corrono lungo la vite, che così è più difficile da spezzare. Lo STEP resta intero.'),
     q: () => t('Quanti segmenti formano ogni giro. Alta dà curve più lisce, ma file più pesanti. Non cambia lo STEP, che ha curve esatte.'),
     seed: () => t('Un codice che riassume tutte le impostazioni. Chi lo incolla qui ottiene lo stesso identico pezzo.'),
     fmt: () => t('STL va bene per tutti gli slicer. 3MF è più leggero e tiene separati i pezzi. STEP serve per modificare il pezzo nei programmi CAD.')

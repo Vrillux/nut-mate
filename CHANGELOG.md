@@ -2,6 +2,20 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 1.1.2
+
+Screws that print lying flat.
+
+### New
+
+- **Screw in two halves**: splits screws, set screws and threaded rods lengthwise and lays both halves on the plate. The layers run along the screw instead of across it, so it is harder to snap. No supports needed.
+- From about M6 up, the halves have holes for pieces of 1.75 mm filament that keep them aligned while the glue dries. The page tells you how many you need and how long.
+- New seed code `DM`, for example `V-M8-L30-ESA-BRU-F4-S-DM`.
+
+### Fixed
+
+- In Advanced mode, a seed could keep the thread length of the previous screw. It now always gives the same part.
+
 ## 1.1.0
 
 Bearings, better threads and a plate to test your printer.

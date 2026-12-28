@@ -47,6 +47,36 @@ for (const [sys, S] of Object.entries(Gen.SYS)) for (const row of S.rows) {
     }
 }
 
+// viti in due metà: ogni metà chiusa, sdraiata sul taglio, senza triangoli sovrapposti sulla faccia piana e con metà del volume
+const volume = ({ pos: P, idx: I }) => { let v = 0; for (let f = 0; f < I.length; f += 3) { const [a, b, c] = [I[f] * 3, I[f + 1] * 3, I[f + 2] * 3]; v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); } return v / 6; };
+let pinned = 0;
+for (const [sys, S] of Object.entries(Gen.SYS)) S.rows.forEach((row, n) => {
+  for (const head of ['hex', 'cyl', 'button', 'csk', 'set', 'rod'])
+    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot', 'none']) {
+      const [g, nozzle] = [[0, 0], [0.1, 0], [0.2, 0.2], [0.3, 0.4], [0.5, 0.8]][n % 5], L = Math.max(8, row.d * (n % 2 ? 1.5 : 3) + (head === 'csk' ? row.d : 0));
+      const p = { ...row, N: n % 3 ? 48 : 96, form: S.form, starts: row.starts || 1, g, nozzle, L, b: Math.min(L, row.d), lh: n % 2 === 1, head, drive, ...Gen.headDefaults(row, head, drive, g, S.form) };
+      if (Gen.checkHead(p).length) continue;
+      const name = `${sys} ${row.name} ${head}/${drive} in due metà`;
+      let s;
+      try { s = Gen.splitBolt(p); } catch (e) { errors.push(`${name}: ${e.message}`); continue; }
+      if (s.pins) pinned++;
+      s.parts.forEach((m, i) => check(`${name} (${i + 1})`, () => {
+        let low = 1, over = 0;
+        for (let k = 2; k < m.pos.length; k += 3) low = Math.min(low, m.pos[k]);
+        for (let f = 0; f < m.idx.length; f += 3) {
+          const [a, b, c] = [m.idx[f] * 3, m.idx[f + 1] * 3, m.idx[f + 2] * 3], P = m.pos;
+          if (!P[a + 2] && !P[b + 2] && !P[c + 2]) over = Math.max(over, (P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a]));
+        }
+        if (low !== 0) throw new Error(`non appoggia sul piano (${low})`);
+        if (over > 1e-4) throw new Error(`triangoli sovrapposti sul taglio (${over})`);
+        return m;
+      }));
+      const whole = volume(Gen.bolt(p)), sum = volume(s.parts[0]) + volume(s.parts[1]), hole = s.pins ? 2 * s.pins.z.length * (Math.PI * s.pins.r ** 2 * s.pins.depth) : 0;
+      if (sum > whole + 1e-3 || sum < (whole - hole) * 0.9 - 1) errors.push(`${name}: volume ${sum.toFixed(1)}, intera ${whole.toFixed(1)}`);
+    }
+});
+if (pinned < 200) errors.push(`solo ${pinned} viti con gli spinotti`);
+
 // cuscinetti e boccole: ogni solido chiuso, pezzi separati, rulli prigionieri
 const PRINT = [[0.2, 0.15, 0.2], [0.3, 0.2, 0.4], [0.3, 0.25, 0.4], [0.3, 0.3, 0.4], [0.4, 0.35, 0.6], [0.5, 0.45, 0.8], [0.1, 0.2, 0], [0, 0.1, 0]];
 let made = 0;

@@ -6,7 +6,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.1](CHANGELOG.it.md)
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.1.2](CHANGELOG.it.md)
 
 ## Cosa fa
 
@@ -15,6 +15,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 - **Impronte**: brugola, Torx, croce e taglio.
 - **Cuscinetti**: classici e a rulli, stampati già montati, e boccole lisce. Misure dal 623 al 6806, oppure le tue.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
+- **Viti in due metà**: divise per il lungo e stampate sdraiate, così gli strati corrono lungo la vite ed è più difficile spezzarla.
 - **Kit**: vite, dado e rondella in un solo file.
 - **Tre formati**: STL e 3MF per gli slicer, STEP per i CAD. Lo STEP contiene superfici vere (piani, cilindri, fianchi elicoidali) invece di triangoli, quindi si può misurare e modificare.
 - **Avvisi** quando il passo è troppo fine o il filetto fa poca presa.
@@ -128,8 +129,9 @@ npm test
 
 - I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima il [piatto di prova](#prima-prova-la-tua-stampante).
 - I cuscinetti sono per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.
-- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico e viti M4, M6, M8 e TR8 con i loro dadi. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
+- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M6, M8 e TR8 con i loro dadi e una vite M8 in due metà. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
 - Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
+- Le viti in due metà vanno incollate. Da circa M6 in su hanno anche i fori per spinotti di filamento da 1,75 mm, che tengono allineate le metà. Lo STEP contiene sempre la vite intera.
 - Lo STEP richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
 - I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.
 

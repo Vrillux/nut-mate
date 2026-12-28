@@ -6,7 +6,7 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
-**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.1](CHANGELOG.md)
+**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.1.2](CHANGELOG.md)
 
 ## What it does
 
@@ -15,6 +15,7 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 - **Drives**: hex socket, Torx, Phillips and slot.
 - **Bearings**: classic and roller, printed already assembled, plus plain bushings. Sizes from 623 to 6806, or your own.
 - **Print profiles**: 0.2 / 0.4 / 0.6 / 0.8 mm nozzles and resin, each with its own clearance. With FDM profiles the nut shape adapts to printing too.
+- **Screws in two halves**: split lengthwise and printed lying flat, so the layers run along the screw and it is harder to snap.
 - **Kits**: screw, nut and washer in a single file.
 - **Three formats**: STL and 3MF for slicers, STEP for CAD. STEP files contain real surfaces (planes, cylinders, helical flanks) instead of triangles, so you can measure and edit them.
 - **Warnings** when the pitch is too fine or the thread barely engages.
@@ -96,7 +97,7 @@ V-M8-L30-CIL-BRU-F4-S
 | Bearing | `CLA` classic · `RUL` roller · `BOC` plain bushing |
 | Profile | `F2` `F4` `F6` `F8` nozzle · `RES` resin · `NOM` nominal · `PER` custom |
 | Mode | `S` Standard · `A` Advanced |
-| Options | `SX` left-handed · `TF` fully threaded · `KD` with nut · `KR` with washer |
+| Options | `SX` left-handed · `TF` fully threaded · `KD` with nut · `KR` with washer · `DM` in two halves |
 
 Dimensions changed by hand are added at the end: `hd7`, for example, is a 7 mm high nut. A bearing has a shorter seed: `C-608-RUL-F4-S` is a 608 roller bearing for a 0.4 mm nozzle. To load a seed, paste it in the "Import / export" section.
 
@@ -138,8 +139,9 @@ npm test
 
 - Profile clearances are starting values: they vary with printer and material. Print the [test plate](#test-your-printer-first) first.
 - Bearings are for slow rotation and light loads, not for motors or safety parts.
-- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic and M4, M6, M8 and TR8 screws with their nuts. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
+- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic M4, M6, M8 and TR8 screws with their nuts, and an M8 screw in two halves. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
 - Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws.
+- Screws in two halves need glue. From about M6 up they also have holes for 1.75 mm filament pins that keep the halves aligned. STEP files always contain the whole screw.
 - STEP needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.
 - Printed parts do not replace metal fasteners where there are loads or safety risks.
 

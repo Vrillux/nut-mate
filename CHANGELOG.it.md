@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 1.1.2
+
+Viti che si stampano sdraiate.
+
+### Nuovo
+
+- **Vite in due metà**: divide per il lungo viti, grani e barre filettate e appoggia le due metà sul piano. Gli strati corrono lungo la vite invece che di traverso, quindi è più difficile spezzarla. Non servono supporti.
+- Da circa M6 in su le metà hanno i fori per pezzetti di filamento da 1,75 mm, che le tengono allineate mentre la colla asciuga. La pagina dice quanti ne servono e quanto lunghi.
+- Nuovo codice `DM` nel seed, per esempio `V-M8-L30-ESA-BRU-F4-S-DM`.
+
+### Corretto
+
+- In Avanzata un seed poteva tenere il tratto filettato della vite precedente. Ora dà sempre lo stesso pezzo.
+
 ## 1.1.0
 
 Cuscinetti, filetti migliori e un piatto per provare la stampante.
