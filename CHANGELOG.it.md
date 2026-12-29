@@ -2,6 +2,24 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 1.2.1
+
+Hotfix: le misure personalizzate sono più semplici da usare, più alcune correzioni.
+
+### Migliorato
+
+- **Misure personalizzate**: in modalità Avanzata puoi scrivere direttamente qualsiasi misura e il menu passa da solo a "Personalizzata". Vale per viti, teste, dadi, rondelle e cuscinetti. Prima alcuni campi restavano bloccati finché non sceglievi "Personalizzata" dal menu.
+- Per tornare alla norma, scegli di nuovo la misura. Il filetto mantiene il suo nome: un dado M8 più alto resta un dado M8.
+- La spiegazione accanto a Misura ora lo dice, in tutte e cinque le lingue.
+
+### Corretto
+
+- Foro, diametro esterno e larghezza dei cuscinetti sembravano bloccati, senza indicazioni su come cambiarli.
+- Se scrivi a mano un diametro a norma ottieni il pezzo a norma. Con i filetti in pollici venivano usate le proporzioni metriche.
+- Quando scegli un passo dal menu torna a norma anche il numero di principi. Poteva restare quello scritto prima.
+
+I codici seed non cambiano: quelli già condivisi danno gli stessi pezzi.
+
 ## 1.2.0
 
 Viti che si piegano, senza colla, e tre lingue in più.

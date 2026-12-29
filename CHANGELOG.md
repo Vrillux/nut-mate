@@ -2,6 +2,24 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 1.2.1
+
+Hotfix: custom sizes are easier to use, plus a few bug fixes.
+
+### Improved
+
+- **Custom sizes**: in Advanced mode you can type over any dimension, and the menu switches to "Custom" by itself. This works for screws, heads, nuts, washers and bearings. Before, some fields stayed locked until you picked "Custom" from the menu.
+- To go back to the standard, choose the size again. The thread keeps its name: a taller M8 nut is still an M8 nut.
+- The explanation next to Size now covers this, in all five languages.
+
+### Fixed
+
+- The hole, outer diameter and width of a bearing looked locked, with no hint on how to change them.
+- Typing a standard diameter by hand now gives the standard part. With inch threads it used the metric proportions.
+- Choosing a pitch from the menu also resets the number of starts. It could stay on a value typed earlier.
+
+Seed codes have not changed: the ones you already shared give the same parts.
+
 ## 1.2.0
 
 Screws that fold, no glue needed, and three new languages.

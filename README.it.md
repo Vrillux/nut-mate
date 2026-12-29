@@ -6,7 +6,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.2.0](CHANGELOG.it.md)
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.2.1](CHANGELOG.it.md)
 
 ## Cosa fa
 
