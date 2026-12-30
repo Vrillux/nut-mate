@@ -28,6 +28,10 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 |---|---|
 | ![ISO metric, UNC and trapezoidal threads](docs/threads.png) | ![Six screw shapes with the four drives](docs/heads.png) |
 
+The foldable screw: it prints flat, you fold it shut and the nut holds it closed, without glue.
+
+![A foldable screw as printed, half folded, and closed with its nut](docs/foldable.png)
+
 Advanced mode, with the explanation of a setting open:
 
 ![Advanced mode with the Drive explanation open and a Torx screw](docs/advanced.png)

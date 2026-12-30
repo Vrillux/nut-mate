@@ -28,6 +28,10 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 |---|---|
 | ![Filetti metrico, UNC e trapezoidale](docs/filetti.png) | ![Sei forme di vite con le quattro impronte](docs/teste.png) |
 
+La vite pieghevole: si stampa sdraiata, la chiudi e il dado la tiene insieme, senza colla.
+
+![Una vite pieghevole appena stampata, mezza chiusa e chiusa con il suo dado](docs/foldable.png)
+
 La modalità Avanzata, con la spiegazione di un'impostazione aperta:
 
 ![La modalità Avanzata con la spiegazione dell'impronta e una vite Torx](docs/avanzata.png)
