@@ -12,7 +12,7 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 
 - **True helical threads**: ISO metric (M2–M30), UNC and UNF (#4 to 1"), trapezoidal (TR8–TR40). Left-handed and multi-start too.
 - **Heads**: hex, cylinder, button, countersunk. Plus set screws and threaded rods.
-- **Drives**: hex socket, Torx, Phillips and slot.
+- **Drives**: hex socket, Torx, Phillips and slot. With FDM profiles the bottom of the socket is a cone, so it prints head down without supports.
 - **Bearings**: classic and roller, printed already assembled, plus plain bushings. Sizes from 623 to 6806, or your own.
 - **Print profiles**: 0.2 / 0.4 / 0.6 / 0.8 mm nozzles and resin, each with its own clearance. With FDM profiles the nut shape adapts to printing too.
 - **Screws in two halves**: split lengthwise and printed lying flat, so the layers run along the screw and it is harder to snap. Two halves to glue, or a **foldable screw** that prints as one piece: fold it shut and the nut holds it closed.
@@ -50,7 +50,7 @@ They print flat, in one piece and without supports. When the print is done, turn
 
 [testbenchmark.3mf](testbenchmark.3mf) is a plate for finding the clearance that suits your printer. It is made for a 0.4 mm nozzle, takes up about 100 × 94 mm and prints in roughly an hour and a half. It has no printer or filament in it: open it and choose yours.
 
-The notches on the side tell the parts apart. Two notches is always the value nut-mate suggests.
+The notches on the side tell the parts apart. For bearings, two notches is the value nut-mate suggests. For screws and nuts it now suggests 0.25 mm, between one and two notches.
 
 | Parts | 1 notch | 2 notches | 3 notches |
 |---|---|---|---|
@@ -139,7 +139,7 @@ npm test
 
 - Profile clearances are starting values: they vary with printer and material. Print the [test plate](#test-your-printer-first) first.
 - Bearings are for slow rotation and light loads, not for motors or safety parts.
-- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic, M4, M6, M8 and TR8 screws with their nuts, an M8 screw in two halves and two foldable M8 screws (hex and cylinder head). The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
+- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic, M4, M5, M6, M8 and TR8 screws with their nuts, an M8 screw in two halves and two foldable M8 screws (hex and cylinder head). The new 0.25 mm thread clearance has been printed on M5 and M8; the other threads were printed at 0.3 mm. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
 - Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws.
 - Glued halves have holes from about M6 up for 1.75 mm filament pins that keep the halves aligned. Foldable screws need no glue, but only the nut or a threaded hole keeps them closed. If your slicer puts the seam in the gap between the two heads, block it there with seam painting, so the halves don't stick together. STEP files always contain the whole screw.
 - STEP needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.

@@ -12,7 +12,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 
 - **Filetti con elica vera**: metrici ISO (M2–M30), UNC e UNF (da #4 a 1"), trapezoidali (TR8–TR40). Anche sinistrorsi e a più principi.
 - **Teste**: esagonale, cilindrica, bombata, svasata. In più grani e barre filettate.
-- **Impronte**: brugola, Torx, croce e taglio.
+- **Impronte**: brugola, Torx, croce e taglio. Con i profili FDM il fondo dell'impronta è un cono, così si stampa a testa in giù senza supporti.
 - **Cuscinetti**: classici e a rulli, stampati già montati, e boccole lisce. Misure dal 623 al 6806, oppure le tue.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
 - **Viti in due metà**: divise per il lungo e stampate sdraiate, così gli strati corrono lungo la vite ed è più difficile spezzarla. Due metà da incollare, oppure una **vite pieghevole** che esce in un pezzo solo: la chiudi e il dado la tiene insieme.
@@ -50,7 +50,7 @@ Si stampano in piano, in un pezzo solo e senza supporti. A stampa finita giri pi
 
 [testbenchmark.3mf](testbenchmark.3mf) è un piatto per trovare il gioco adatto alla tua stampante. È pensato per un ugello da 0,4 mm, occupa circa 100 × 94 mm e si stampa in un'ora e mezza circa. Dentro non ci sono stampante né filamento: lo apri e scegli i tuoi.
 
-Le tacche sul fianco distinguono i pezzi. Due tacche indicano sempre il valore proposto da nut-mate.
+Le tacche sul fianco distinguono i pezzi. Per i cuscinetti due tacche indicano il valore proposto da nut-mate. Per viti e dadi ora propone 0,25 mm, tra una e due tacche.
 
 | Pezzi | 1 tacca | 2 tacche | 3 tacche |
 |---|---|---|---|
@@ -129,7 +129,7 @@ npm test
 
 - I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima il [piatto di prova](#prima-prova-la-tua-stampante).
 - I cuscinetti sono per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.
-- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà e due viti M8 pieghevoli (testa esagonale e cilindrica). Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
+- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M5, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà e due viti M8 pieghevoli (testa esagonale e cilindrica). Il nuovo gioco dei filetti da 0,25 mm è stampato su M5 e M8; gli altri filetti li ho stampati a 0,3 mm. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
 - Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
 - Le metà da incollare hanno, da circa M6 in su, i fori per spinotti di filamento da 1,75 mm, che tengono allineate le metà. Le viti pieghevoli non vogliono colla, ma le tiene chiuse solo il dado o un foro filettato. Se lo slicer mette la cucitura nello spazio tra le due teste, bloccala lì con il pennello delle cuciture, così le metà non si attaccano. Lo STEP contiene sempre la vite intera.
 - Lo STEP richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
