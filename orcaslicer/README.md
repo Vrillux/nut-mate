@@ -18,11 +18,13 @@ nut-mate then has its own tab in the main window.
 
 ## Make a part
 
-Choose the part, pick the size and press **Add to plate**. The first time, OrcaSlicer asks for permission: the plugin runs one command, which opens the part it just made. You can also save the part as STL, 3MF or STEP.
+Choose the part, pick the size and press **Add to plate**. You can also save the part as STL, 3MF or STEP.
 
 ![Choose the part, pick the size, add it to the plate](images/02-three-steps.jpg)
 
-On macOS, **Add to plate** puts the part in the open project. On Windows and Linux, which I have not tested yet, it saves the STL and opens its folder, so you can drag it onto the plate.
+**Add to plate** puts the part in the open project on Windows, macOS and Linux. On macOS, OrcaSlicer asks for permission the first time: the plugin runs one command, which opens the part it just made. On Windows and Linux there is no request, because the plugin passes the file straight to the OrcaSlicer window you have open.
+
+If that doesn't work on Windows or Linux, the plugin opens the folder with the STL, so you can drag it onto the plate.
 
 A screw, nut and washer made together arrive as one object. Use *Split to objects* to separate them.
 
