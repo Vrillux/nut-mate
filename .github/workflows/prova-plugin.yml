@@ -1,0 +1,119 @@
+# Prova "Add to plate" del plugin dentro OrcaSlicer vero, su Windows e Linux. Parte solo da questo ramo, che non va unito a main.
+name: Prova del plugin
+
+on:
+  push:
+    branches: [prova-plugin]
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  windows:
+    name: Windows, OrcaSlicer ${{ matrix.orca }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        orca: ["2.5.4", "2.5.5"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scarica OrcaSlicer e il disegno 3D senza scheda grafica
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download "v${{ matrix.orca }}" -R OrcaSlicer/OrcaSlicer -p "OrcaSlicer_Windows_V${{ matrix.orca }}_x64_portable.zip" -O orca.zip
+          if ($LASTEXITCODE) { exit 1 }
+          gh release download -R pal1000/mesa-dist-win -p "mesa3d-*-release-msvc.7z" -O mesa.7z
+          if ($LASTEXITCODE) { exit 1 }
+          7z x orca.zip -oorca -y | Out-Null
+          7z x mesa.7z -omesa -y | Out-Null
+          $exe = Get-ChildItem orca -Recurse -Filter orca-slicer.exe | Select-Object -First 1
+          if (-not $exe) { throw 'orca-slicer.exe non trovato' }
+          New-Item -ItemType Directory -Force "$($exe.DirectoryName)\mesa" | Out-Null
+          Copy-Item mesa\x64\*.dll $exe.DirectoryName
+          Copy-Item mesa\x64\*.dll "$($exe.DirectoryName)\mesa"
+          "ORCA=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Controlla WebView2, che mostra la pagina
+        shell: pwsh
+        run: |
+          $id = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $keys = "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\$id", "HKCU:\Software\Microsoft\EdgeUpdate\Clients\$id"
+          if (-not ($keys | Where-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv })) {
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile webview2.exe
+            Start-Process .\webview2.exe -ArgumentList '/silent', '/install' -Wait
+          }
+          $keys | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).pv }
+      - name: Prova
+        shell: pwsh
+        run: |
+          python prova-plugin\prova.py "$env:RUNNER_TEMP\dati" risultati "$env:ORCA" --datadir "$env:RUNNER_TEMP\dati"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-${{ matrix.orca }}
+          path: risultati
+          retention-days: 14
+
+  linux:
+    name: Linux, OrcaSlicer ${{ matrix.orca }} (${{ matrix.tipo }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { orca: "2.5.4", tipo: AppImage }
+          - { orca: "2.5.5", tipo: AppImage }
+          - { orca: "2.5.5", tipo: Flatpak }
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installa schermo virtuale e librerie
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb openbox imagemagick dbus dbus-x11 libgl1-mesa-dri libglx-mesa0 libegl1 libglu1-mesa \
+            libgtk-3-0t64 libwebkit2gtk-4.1-0 libsecret-1-0 libspnav0 libmspack0t64 fonts-dejavu-core \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-gtk3
+      - name: Scarica OrcaSlicer (AppImage)
+        if: matrix.tipo == 'AppImage'
+        run: |
+          gh release download "v${{ matrix.orca }}" -R OrcaSlicer/OrcaSlicer -p "OrcaSlicer_Linux_AppImage_Ubuntu2404_V${{ matrix.orca }}.AppImage" -O orca.AppImage
+          chmod +x orca.AppImage
+          ./orca.AppImage --appimage-extract > /dev/null
+          missing=$(find squashfs-root -name 'orca-slicer' -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u | tr '\n' ' ' || true)
+          if [ -n "$missing" ]; then echo "::warning title=librerie mancanti::$missing"; fi
+          echo "ORCA=$PWD/squashfs-root/AppRun" >> "$GITHUB_ENV"
+      - name: Scarica OrcaSlicer (Flatpak)
+        if: matrix.tipo == 'Flatpak'
+        run: |
+          sudo apt-get install -yq flatpak
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          gh release download "v${{ matrix.orca }}" -R OrcaSlicer/OrcaSlicer -p "OrcaSlicer-Linux-flatpak_V${{ matrix.orca }}_x86_64.flatpak" -O orca.flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive ./orca.flatpak
+          echo "ORCA=flatpak run --user --env=LIBGL_ALWAYS_SOFTWARE=1 --env=WEBKIT_DISABLE_DMABUF_RENDERER=1 com.orcaslicer.OrcaSlicer" >> "$GITHUB_ENV"
+      - name: Prova
+        run: |
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/run"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          cat > "$RUNNER_TEMP/sessione.sh" <<'EOF'
+          openbox &
+          sleep 2
+          # $ORCA senza virgolette: per Flatpak è un comando con argomenti
+          python3 prova-plugin/prova.py "$PWD/dati" "$PWD/risultati" $ORCA --datadir "$PWD/dati"
+          EOF
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24 +extension GLX" bash "$RUNNER_TEMP/sessione.sh"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: linux-${{ matrix.orca }}-${{ matrix.tipo }}
+          path: risultati
+          retention-days: 14
