@@ -80,7 +80,7 @@ Poi apri <http://localhost:8080>.
 
 ## Il seed
 
-Ogni impostazione ha una sigla e le sigle sono unite da trattini:
+Ogni impostazione ha una sigla e le sigle sono unite da trattini. Sono uguali in tutte le lingue, quindi un seed funziona per chiunque:
 
 ```
 V-M8-L30-CIL-BRU-F4-S
@@ -93,7 +93,41 @@ V-M8-L30-CIL-BRU-F4-S
 └ pezzo: vite
 ```
 
-Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado alto 7 mm. Un cuscinetto ha un seed più corto: `C-608-RUL-F4-S` è un 608 a rulli per ugello da 0,4 mm. Per caricare un seed basta incollarlo nella sezione "Importa / esporta". I seed sono uguali in tutte le lingue.
+| Impostazione | Sigle |
+|---|---|
+| Pezzo | `V` vite · `T` vite, scheda Testa aperta · `D` dado · `R` rondella · `C` cuscinetto |
+| Testa | `ESA` esagonale · `CIL` cilindrica · `BOM` bombata · `SVA` svasata · `GRA` grano · `BAR` barra filettata |
+| Impronta | `BRU` brugola · `TRX` Torx · `CRO` croce · `TAG` taglio · `NOI` nessuna |
+| Cuscinetto | `CLA` classico · `RUL` a rulli · `BOC` boccola liscia |
+| Profilo | `F2` `F4` `F6` `F8` ugello · `RES` resina · `NOM` nominale · `PER` personalizzato |
+| Modalità | `S` Standard · `A` Avanzata |
+| Opzioni | `SX` sinistrorsa · `TF` tutta filettata · `KD` con dado · `KR` con rondella · `DM` in due metà · `PG` pieghevole |
+
+In fondo si aggiunge solo ciò che è diverso dalla norma: una sigla seguita dal valore in millimetri. Per esempio `hd7` è un dado alto 7 mm e `gi0.3` un gioco di 0,3 mm. I decimali si scrivono col punto.
+
+| Impostazione | Sigle |
+|---|---|
+| Misura | `M8` `TR8x8` metriche e trapezoidali · `UNC1/4` `UNF#10` in pollici · `MD9` `UNCD7` `UNFD7` `TRD9` diametro personalizzato |
+| Filetto | `p` passo · `pr` principi · `fil` tratto filettato |
+| Testa | `ch` chiave · `ht` altezza testa · `dt` diametro testa |
+| Impronta | `u` misura utensile, come `u5` o `uT25` (`uX` personalizzata) · `ua` `ub` incavo: chiave della brugola (solo `ua`), A e B del Torx, apertura e braccio della croce, larghezza e lunghezza del taglio · `pi` profondità |
+| Dado | `cd` chiave · `hd` altezza |
+| Rondella | `rf` foro · `re` diametro esterno · `rs` spessore |
+| Misura cuscinetto | `608` a norma · `9x24x7` la tua: foro × diametro esterno × larghezza |
+| Cuscinetto | `gr` gioco tra le parti · `gf` gioco foro · `me` maggiorazione esterna · `dr` diametro rulli · `nr` numero di rulli |
+| Stampa | `gi` gioco filetto · `q` qualità mesh, `q48` o `q96` |
+
+| Esempio | Pezzo |
+|---|---|
+| `V-M8-L40-CIL-BRU-F4-A-fil20-gi0.3` | vite M8 × 40 a testa cilindrica, 20 mm di filetto, gioco 0,3 mm |
+| `V-M8-L30-ESA-NOI-F4-S-KD-PG` | vite M8 × 30 pieghevole con il suo dado |
+| `D-M8-L30-ESA-NOI-F4-S-hd7` | dado M8 alto 7 mm |
+| `C-608-RUL-F4-S` | cuscinetto 608 a rulli |
+| `C-8x12x10-BOC-F4-S` | boccola liscia per un albero da 8 mm |
+
+Il seed di un dado o di una rondella porta con sé anche lunghezza, testa e impronta della vite. Quello di un cuscinetto è più corto: misura, tipo, profilo e modalità. Dalla 1.3.0 il profilo `F4` usa un gioco dei filetti di 0,25 mm: aggiungi `gi0.3` per abbinarti a viti e dadi fatti con una versione precedente.
+
+Per caricare un seed, incollalo nella sezione "Importa / esporta".
 
 ## Com'è fatto
 

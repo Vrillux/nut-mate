@@ -103,7 +103,31 @@ V-M8-L30-CIL-BRU-F4-S
 | Mode | `S` Standard · `A` Advanced |
 | Options | `SX` left-handed · `TF` fully threaded · `KD` with nut · `KR` with washer · `DM` in two halves · `PG` foldable |
 
-Dimensions changed by hand are added at the end: `hd7`, for example, is a 7 mm high nut. A bearing has a shorter seed: `C-608-RUL-F4-S` is a 608 roller bearing for a 0.4 mm nozzle. To load a seed, paste it in the "Import / export" section.
+Only what differs from the standard is added, at the end, as a tag followed by a value in millimeters. For example `hd7` is a 7 mm high nut and `gi0.3` a 0.3 mm clearance. Decimals use a point.
+
+| Setting | Tags |
+|---|---|
+| Size | `M8` `TR8x8` metric and trapezoidal · `UNC1/4` `UNF#10` inch · `MD9` `UNCD7` `UNFD7` `TRD9` custom diameter |
+| Thread | `p` pitch · `pr` starts · `fil` threaded length |
+| Head | `ch` wrench size · `ht` head height · `dt` head diameter |
+| Drive | `u` tool size, such as `u5` or `uT25` (`uX` custom) · `ua` `ub` recess: hex key size (`ua` only), Torx A and B, Phillips span and arm, slot width and length · `pi` depth |
+| Nut | `cd` wrench size · `hd` height |
+| Washer | `rf` hole · `re` outer diameter · `rs` thickness |
+| Bearing size | `608` standard · `9x24x7` your own hole × outer diameter × width |
+| Bearing | `gr` running clearance · `gf` bore clearance · `me` outer oversize · `dr` roller diameter · `nr` number of rollers |
+| Print | `gi` thread clearance · `q` mesh quality, `q48` or `q96` |
+
+| Example | Part |
+|---|---|
+| `V-M8-L40-CIL-BRU-F4-A-fil20-gi0.3` | M8 × 40 cylinder head screw, 20 mm of thread, 0.3 mm clearance |
+| `V-M8-L30-ESA-NOI-F4-S-KD-PG` | M8 × 30 foldable screw with its nut |
+| `D-M8-L30-ESA-NOI-F4-S-hd7` | M8 nut, 7 mm high |
+| `C-608-RUL-F4-S` | 608 roller bearing |
+| `C-8x12x10-BOC-F4-S` | plain bushing for an 8 mm shaft |
+
+A nut or washer seed also carries the length, head and drive of the screw. A bearing seed is shorter: size, type, profile and mode. From 1.3.0 the `F4` profile uses a 0.25 mm thread clearance: add `gi0.3` to match screws and nuts made with an earlier version.
+
+To load a seed, paste it in the "Import / export" section.
 
 ## How it is made
 
