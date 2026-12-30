@@ -2,6 +2,32 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 1.3.0
+
+Filetti che tengono di più, impronte più pulite, file molto più leggeri e una serie di correzioni.
+
+### Migliorato
+
+- **File più leggeri**: i file STL e 3MF pesano fino a 20 volte meno, a parità di filetto. Una vite M3 × 100 per ugello da 0,2 mm passa da 184 MB a circa 8 MB, una M8 × 30 da 5,6 MB a 0,6 MB.
+- **Filetti dei dadi più lisci**: il filetto interno dei dadi aveva dentini fino a 0,12 mm (0,25 mm nei filetti a più principi). Ora segue la forma teorica entro pochi centesimi.
+- **Più presa**: con l'ugello da 0,4 mm il gioco del filetto passa da 0,3 a 0,25 mm, così lavora una parte maggiore del filetto. Viti e dadi M8 e M5 sono stati provati in stampa. Se la tua stampante stringe, imposta 0,3 in modalità Avanzata. Cuscinetti e altri ugelli non cambiano.
+- **Impronte più pulite**: il fondo dell'incavo per brugola, Torx, croce e taglio ora è a cono, come un foro fatto con il trapano. Le viti si stampano a testa in giù e con il fondo piatto qualche filo cadeva nel foro. Non servono supporti.
+- **Tratto filettato**: segue la misura della vite quando la cambi, a meno che tu non l'abbia scritto a mano. Le teste cilindriche, bombate e svasate ora hanno il filetto più lungo previsto dalla loro norma.
+- **Misure personalizzate**: un diametro personalizzato in pollici o trapezoidale prende proporzioni e passo dal suo sistema. Se scegli "Personalizzata" dal menu, le quote che avevi restano.
+- **Cuscinetti**: le misure non adatte all'ugello scelto sono spente nel menu.
+
+### Corretto
+
+- La pagina si bloccava nei browser senza grafica 3D (WebGL). Ora puoi scaricare i pezzi anche lì, solo senza anteprima.
+- Alcuni seed bloccavano la pagina o davano un file rotto.
+- Cambiando ugello in modalità Avanzata poteva restare un'impronta troppo grande per la testa.
+- Se modificavi il gioco a mano, la pagina dimenticava l'ugello.
+- Tornando in Standard da un gioco personalizzato, un cuscinetto poteva restare con troppo poco gioco.
+- La descrizione citava una norma anche quando il pezzo non la rispettava.
+- I valori fuori dai limiti, e le rondelle con il foro più largo della rondella, ora mostrano un avviso invece di un pezzo sbagliato.
+
+I seed funzionano ancora, con due differenze. Quelli con il profilo da 0,4 mm (`F4`) usano il nuovo gioco di 0,25 mm: per abbinare un pezzo già stampato aggiungi `-gi0.3` in fondo. Quelli di viti a testa cilindrica, bombata o svasata danno un filetto più lungo, se la vite non è tutta filettata.
+
 ## 1.2.1
 
 Hotfix: le misure personalizzate sono più semplici da usare, più alcune correzioni.

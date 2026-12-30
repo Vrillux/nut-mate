@@ -49,6 +49,55 @@ for (const [sys, S] of SYSTEMS) for (const row of S.rows) {
     }
 }
 
+// il fondo dell'impronta si regge da solo in stampa: quasi niente soffitto piatto sospeso, tranne croce e taglio che sono ponti stretti (sotto gli 8 mm² della brugola di una M5 senza cono)
+for (const [sys, S] of SYSTEMS) for (const row of S.rows.filter(r => r.d >= 5)) for (const head of ['cyl', 'button', 'csk', 'set']) for (const drive of ['hex', 'torx']) {
+  const L = row.d * 2.5, p = { ...row, N: 48, form: S.form, starts: row.starts || 1, g: 0.3, nozzle: 0.4, L, b: L, head, drive, ...Gen.headDefaults(row, head, drive, 0.3, S.form) };
+  const { pos: P, idx: I } = Gen.bolt(p), roof = Gen.driveRoof(p), name = `${sys} ${row.name} ${head}/${drive}`;
+  let flat = 0, top = 0;
+  for (let f = 0; f < I.length; f += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => I[f + k] * 3), u = [0, 1, 2].map(k => P[b + k] - P[a + k]), v = [0, 1, 2].map(k => P[c + k] - P[a + k]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), z = (P[a + 2] + P[b + 2] + P[c + 2]) / 3;
+    if (z < p.dt - 1e-3 || z > p.dt + roof.h + 1e-3 || Math.max(...[a, b, c].map(q => Math.hypot(P[q], P[q + 1]))) > Math.max(p.ds, p.ds2 || 0) / Math.sqrt(3) + 0.2) continue;
+    if (n[2] < -0.9 * l) { flat += l / 2; top = Math.max(top, z); }
+  }
+  if (!(flat > 0) || flat > 2.5) errors.push(`${name}: ${flat.toFixed(1)} mm² di soffitto piatto nell'impronta`);
+}
+
+// il filetto segue l'elica teorica a metà tra due colonne, dove si vedrebbe una seghettatura, e usa pochi triangoli
+function radiusAt({ pos: P, idx: I }, t, z, inner) { // raggio del filetto sulla semiretta (angolo t, quota z)
+  const cx = Math.cos(t), cy = Math.sin(t);
+  let best = null;
+  for (let f = 0; f < I.length; f += 3) {
+    const v = [0, 1, 2].map(k => { const a = I[f + k] * 3; return [P[a + 1] * cx - P[a] * cy, P[a] * cx + P[a + 1] * cy, P[a + 2]]; }), q = [];
+    if (Math.min(v[0][2], v[1][2], v[2][2]) > z || Math.max(v[0][2], v[1][2], v[2][2]) < z) continue;
+    for (let k = 0; k < 3; k++) { const a = v[k], b = v[(k + 1) % 3]; if ((a[0] < 0) !== (b[0] < 0)) { const s = a[0] / (a[0] - b[0]); q.push([a[1] + s * (b[1] - a[1]), a[2] + s * (b[2] - a[2])]); } }
+    if (q.length < 2 || q[0][0] < 0 || (q[0][1] <= z) === (q[1][1] <= z)) continue;
+    const r = q[0][0] + (z - q[0][1]) / (q[1][1] - q[0][1]) * (q[1][0] - q[0][0]);
+    if (best === null || (inner ? r < best : r > best)) best = r;
+  }
+  return best;
+}
+for (const [sys, S] of SYSTEMS) for (const row of S.rows) for (const inner of [false, true]) {
+  const N = 48, starts = row.starts || 1, p = { ...row, N, form: S.form, starts, g: 0.3, nozzle: 0, L: row.d * 1.5, b: row.d * 1.5, head: 'rod', drive: 'none' }, name = `${sys} ${row.name} ${inner ? 'dado' : 'barra'}`;
+  const { cr, dc } = Gen.threadGap(p), th = Gen.thread(p.form, p.P, N, starts, inner ? dc : -dc), m = inner ? Gen.nut(p) : Gen.bolt(p), H = inner ? p.m : p.L;
+  count++;
+  let off = 0;
+  for (let i = 0; i < 24; i++) {
+    const j = (i * 7) % N, t = 2 * Math.PI * (j + 0.5) / N, z = H / 2 + p.P * starts * (i / 24 - 0.5);
+    const want = (p.d / 2 - th.h * th.f(z / p.P - th.st * t / (2 * Math.PI)) + (inner ? cr : -cr)) * Math.cos(Math.PI / N);
+    off = Math.max(off, Math.abs(radiusAt(m, t, z, inner) - want));
+  }
+  if (off > 0.05 * th.h * Math.max(1, starts)) errors.push(`${name}: filetto a ${off.toFixed(3)} mm dall'elica`);
+  const most = N * 2 * (4 * H / p.P + 2 * N + 60); // quattro spigoli per passo, più smussi ed estremità
+  if (m.idx.length / 3 > most) errors.push(`${name}: ${m.idx.length / 3} triangoli, al massimo ${Math.round(most)}`);
+}
+// diametri fuori elenco: proporzioni e passo dello stesso sistema
+for (const [sys, S] of SYSTEMS) for (const row of S.rows) {
+  const c = Gen.custom(sys, row.d), e = Gen.custom(sys, row.d * 1.04);
+  if (Math.abs(c.P - row.P) > 1e-9 && row.name !== 'TR8×8') errors.push(`${sys} ${row.name}: passo ${c.P} per lo stesso diametro`);
+  if (!(e.P > 0 && e.P <= e.d / 2 && e.s > e.d * 1.1 && e.m >= e.P && e.w1 >= e.d && e.w2 > e.w1 + 0.6)) errors.push(`${sys} ${row.name}: misure proposte non valide a ${e.d}`);
+}
+
 // viti in due metà: ogni metà chiusa, sdraiata sul taglio, senza triangoli sovrapposti sulla faccia piana e con metà del volume
 const volume = ({ pos: P, idx: I }) => { let v = 0; for (let f = 0; f < I.length; f += 3) { const [a, b, c] = [I[f] * 3, I[f + 1] * 3, I[f + 2] * 3]; v += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); } return v / 6; };
 let pinned = 0, folded = 0;
@@ -73,7 +122,7 @@ for (const [sys, S] of SYSTEMS) S.rows.forEach((row, n) => {
         if (over > 1e-4) throw new Error(`triangoli sovrapposti sul taglio (${over})`);
         return m;
       }));
-      const whole = volume(Gen.bolt(p)), sum = volume(s.parts[0]) + volume(s.parts[1]), hole = s.pins ? 2 * s.pins.z.length * (Math.PI * s.pins.r ** 2 * s.pins.depth) : 0;
+      const whole = volume(Gen.bolt({ ...p, flat: true })), sum = volume(s.parts[0]) + volume(s.parts[1]), hole = s.pins ? 2 * s.pins.z.length * (Math.PI * s.pins.r ** 2 * s.pins.depth) : 0;
       if (sum > whole + 1e-3 || sum < (whole - hole) * 0.9 - 1) errors.push(`${name}: volume ${sum.toFixed(1)}, intera ${whole.toFixed(1)}`);
       // pieghevole: un pezzo solo, metà staccate oltre il primo strato, impronta libera, stesso volume più la cerniera
       let q;

@@ -2,6 +2,32 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 1.3.0
+
+Threads that grip better, cleaner sockets, much lighter files and a round of fixes.
+
+### Improved
+
+- **Lighter files**: STL and 3MF files are now up to 20 times smaller with the same thread. An M3 × 100 screw for a 0.2 mm nozzle goes from 184 MB to about 8 MB, and an M8 × 30 from 5.6 MB to 0.6 MB.
+- **Smoother nut threads**: the thread inside nuts had tiny teeth, up to 0.12 mm (0.25 mm on multi-start threads). It now follows the theoretical shape within a few hundredths.
+- **Better grip**: with a 0.4 mm nozzle the thread clearance goes from 0.3 to 0.25 mm, so more of the thread engages. M8 and M5 screws and nuts were tested in print. If your printer runs tight, set 0.3 in Advanced mode. Bearings and the other nozzles have not changed.
+- **Cleaner sockets**: the bottom of the hex, Torx, Phillips and slot recess is now a cone, like a drilled hole. Screws print head down, and a flat bottom let loose strands fall into the hole. No supports needed.
+- **Threaded length**: it follows the screw size when you change it, unless you typed it by hand. Cylinder, button and countersunk heads now have the longer thread their standard asks for.
+- **Custom sizes**: a custom inch or trapezoidal diameter takes its proportions and pitch from its own system. Choosing "Custom" from the menu keeps the dimensions you had.
+- **Bearings**: sizes that do not fit the chosen nozzle are greyed out in the menu.
+
+### Fixed
+
+- The page stopped working in browsers without 3D graphics (WebGL). You can now download the parts there too, just without the preview.
+- Some seeds stopped the page or produced a broken file.
+- Switching nozzle in Advanced mode could leave a drive too large for the head.
+- Changing the clearance by hand made the page forget the nozzle.
+- Going from a custom clearance back to Standard could leave a bearing with too little clearance.
+- The description named a standard even when the part did not follow it.
+- Values outside the limits, and washers with a hole wider than the washer, now show a message instead of a wrong part.
+
+Seed codes still work, with two differences. Codes with the 0.4 mm nozzle profile (`F4`) now use the 0.25 mm clearance: to match a part you printed before, add `-gi0.3` at the end. Codes for screws with a cylinder, button or countersunk head give a longer thread when the screw is not fully threaded.
+
 ## 1.2.1
 
 Hotfix: custom sizes are easier to use, plus a few bug fixes.

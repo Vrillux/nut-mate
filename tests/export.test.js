@@ -12,8 +12,24 @@ function check(name, parts, solids = parts.length) {
     const s = Gen.step(parts, name);
     if ((s.match(/MANIFOLD_SOLID_BREP/g) || []).length !== solids) throw new Error('numero di solidi errato');
     if (/NaN|Infinity|undefined/.test(s)) throw new Error('numeri non validi');
+    onPlanes(s);
     if (globalThis.SAVE) globalThis.SAVE(name, s, parts);
   } catch (e) { errors.push(`${name}: ${e.message}`); }
+}
+
+// i vertici di ogni faccia piana stanno davvero sul suo piano
+function onPlanes(s) {
+  const E = new Map([...s.matchAll(/^#(\d+)\s*=\s*([A-Z_0-9]+)\((.*)\);$/gm)].map(m => [m[1], [m[2], m[3]]]));
+  const refs = id => [...E.get(id)[1].matchAll(/#(\d+)/g)].map(m => m[1]), xyz = id => E.get(id)[1].match(/\(([^()]*)\)/)[1].split(',').map(Number);
+  for (const [id, [type]] of E) if (type === 'ADVANCED_FACE') {
+    const r = refs(id), sf = r[r.length - 1];
+    if (E.get(sf)[0] !== 'PLANE') continue;
+    const [o, n] = refs(refs(sf)[0]).map(xyz);
+    for (const b of r.slice(0, -1)) for (const oe of refs(refs(b)[0])) for (const v of refs(refs(oe).pop()).slice(0, 2)) {
+      const q = xyz(refs(v)[0]), d = q.reduce((t, x, i) => t + (x - o[i]) * n[i], 0);
+      if (Math.abs(d) > 1e-4) throw new Error(`vertice a ${d.toFixed(4)} mm dal suo piano`);
+    }
+  }
 }
 
 for (const [sys, S] of Object.entries(Gen.SYS)) if (!only || only === sys) S.rows.forEach((row, n) => {

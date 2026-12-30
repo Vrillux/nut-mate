@@ -98,6 +98,7 @@ input:focus-visible,select:focus-visible{outline:none}
 .seedbox input{padding-right:48px}
 #seedCopy{position:absolute;right:4px;top:4px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer;transition:color .15s,background .15s}
 #seedCopy:hover{color:var(--ink);background:var(--hov)}
+#seedCopy:disabled{opacity:.35;cursor:default}
 #seedCopy .ok{opacity:0;transition:opacity .15s}
 #seedCopy.done{color:var(--acc)}
 #seedCopy.done .ok{opacity:1}
@@ -113,6 +114,8 @@ input:focus-visible,select:focus-visible{outline:none}
 /* anteprima */
 main{position:relative;background:radial-gradient(120% 95% at 50% 30%,var(--s1),var(--s2));overflow:hidden}
 #view{position:absolute;inset:0}
+#view,.hud b,.hud b+span,.stats{transition:opacity .2s}
+main.stale #view,main.stale .hud b,main.stale .hud b+span,main.stale .stats{opacity:.3}
 #view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #view canvas:active{cursor:grabbing}
 .hud{position:absolute;left:32px;right:120px;top:28px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
@@ -457,6 +460,7 @@ header{position:relative}
     fixedTexts();
     fillSizes(); fillBearSizes(); fillPitch(); $('pitchSel').value = pitch; fillTools($('tool').value);
     modeUI(S.adv); dlLabel();
+    if (!three) $('load').textContent = t('Anteprima 3D non disponibile: puoi comunque scaricare il file.');
     seedMsg(t(SEED_HELP));
     regen();
   });
@@ -465,13 +469,15 @@ header{position:relative}
   const set = (id, v) => { if (v !== undefined && !Number.isNaN(v)) $(id).value = v; };
 
   const HEADS = {
-    hex: ['testa esagonale', 'ISO 4014', 'esagonale'],
-    cyl: ['testa cilindrica', 'ISO 4762', 'cilindrica'],
-    button: ['testa bombata', 'ISO 7380', 'bombata'],
-    csk: ['testa svasata piana', 'ISO 10642', 'svasata'],
-    set: ['grano', 'ISO 4026', 'grano'],
-    rod: ['barra filettata', 'DIN 976', 'barra']
+    hex: ['testa esagonale', 'esagonale'],
+    cyl: ['testa cilindrica', 'cilindrica'],
+    button: ['testa bombata', 'bombata'],
+    csk: ['testa svasata piana', 'svasata'],
+    set: ['grano', 'grano'],
+    rod: ['barra filettata', 'barra']
   };
+  // norma di ogni testa metrica con la sua impronta; le combinazioni che mancano non seguono una norma precisa
+  const NORMS = { hex: 'ISO 4014', 'cyl/hex': 'ISO 4762', 'cyl/torx': 'ISO 14579', 'button/hex': 'ISO 7380', 'csk/hex': 'ISO 10642', 'set/hex': 'ISO 4026', 'set/slot': 'ISO 4766', rod: 'DIN 976' };
   // [etichetta quota 1, etichetta quota 2, testo dell'utensile]
   const DRIVES = {
     hex: ['Chiave (mm)|brugola', '', x => x.id.includes('"') ? t('Brugola {0} ({1} mm)', x.id, fmt(x.ds)) : t('Brugola {0} mm', fmt(x.ds))],
@@ -493,7 +499,7 @@ header{position:relative}
   // Serve per i passi, il nome del filetto e il seed; se è null la misura è davvero fuori elenco (o a norma).
   function rowNow() {
     const v = S.base || $('size').value, r = SYS().rows.find(x => x.name === v);
-    return r || { ...Gen.defaults(num('d') || 8), fine: [], starts: 1 };
+    return r || Gen.custom($('sys').value, num('d') || 8);
   }
   function fillSizes() {
     const v = $('size').value, rows = SYS().rows;
@@ -522,9 +528,10 @@ header{position:relative}
   // valori a norma appena compilati: se una quota se ne allontana, la misura è «Personalizzata»
   const STD = ['s', 'k', 'dk', 'dt', 'ns', 'm', 'w1', 'w2', 'wh'];
   function keepStd(...ids) { for (const id of ids) S.std[id] = num(id); }
+  const isStd = (...ids) => ids.every(id => Object.is(num(id), S.std[id]));
   function syncSize() {
     if (!S.adv) return;
-    const own = STD.some(id => !Object.is(num(id), S.std[id]));
+    const own = !isStd(...STD);
     if (own && $('size').value !== 'custom') { S.base = $('size').value; $('size').value = 'custom'; }
     else if (!own && S.base) { $('size').value = S.base; S.base = null; }
   }
@@ -536,8 +543,10 @@ header{position:relative}
   function fillDrive() {
     const h = Gen.headDefaults(rowNow(), $('head').value, $('drive').value, num('g') || 0, SYS().form);
     fillTools(h.tool); set('ds', h.ds); set('ds2', h.ds2); set('dt', h.dt);
-    keepStd('dt');
+    keepStd('dt', 'ds', 'ds2');
   }
+  // cambia il gioco: l'impronta proposta si ricalcola, quella scelta a mano resta (il taglio si adatta in lunghezza)
+  function refitDrive() { if (isStd('ds', 'ds2', 'dt')) fillDrive(); else applyTool(); }
   function fillHead() {
     const h = Gen.headDefaults(rowNow(), $('head').value, $('drive').value, 0, SYS().form);
     set('s', h.s); set('k', h.k); set('dk', h.dk);
@@ -548,7 +557,17 @@ header{position:relative}
     const dr = $('drive').value, x = (Gen.TOOLS[dr] || []).find(t => t.id === $('tool').value);
     if (!x) return;
     $('ds').value = x.ds;
-    $('ds2').value = dr === 'slot' ? Gen.slotLen(Gen.driveR($('head').value, num('dk'), num('k'), num('dt')) - (num('g') || 0) / 2, x.ds) : x.ds2;
+    $('ds2').value = toolB(x);
+  }
+  // seconda misura dell'impronta: nel taglio è la lunghezza che entra nella testa, nel grano anche il filetto si stringe
+  function toolB(x) {
+    const head = $('head').value, g = num('g') || 0;
+    return $('drive').value === 'slot' ? Gen.slotLen(Gen.driveR(head, num('dk'), num('k'), num('dt')) - (head === 'set' ? g : g / 2), x.ds) : x.ds2;
+  }
+  // il menu dell'utensile segue le misure scritte a mano
+  function syncTool() {
+    const x = (Gen.TOOLS[$('drive').value] || []).find(x => x.ds === num('ds') && ($('drive').value === 'hex' || toolB(x) === num('ds2')));
+    $('tool').value = x ? x.id : 'custom';
   }
   function fillAll() {
     const t = rowNow();
@@ -558,25 +577,33 @@ header{position:relative}
   }
   function applySize() {
     const v = $('size').value, custom = v === 'custom';
-    S.base = null;
+    S.base = null; S.size = v;
     if (!custom) $('d').value = SYS().rows.find(x => x.name === v).d;
     else if (!(num('d') > 0)) $('d').value = 8;
     fillPitch();
     $('pitchSel').value = custom ? 'custom' : String(rowNow().P);
     fillAll();
+    autoB();
   }
 
   // --- cuscinetti ---
   const BEAR = () => Gen.BEARINGS[$('bt').value];
   const DEF_BEAR = { classic: '608', roller: '608', bush: '8×12×10' };
   const bearLabel = (kind, x) => kind !== 'bush' ? `${x.name} · ${fmt(x.b)} × ${fmt(x.D)} × ${fmt(x.B)} mm` : `${fmt(x.b)} × ${fmt(x.D)} × ${fmt(x.B)} mm`;
+  function bearFits(kind, x) {
+    const f = bearFit(kind, profName()), pr = PROF(), p = { ...x, kind, c: f.rc, g: f.bf, o: f.bo, nozzle: pr ? pr.w : 0.4 };
+    p.rd = Gen.rollerSize(p); p.n = Gen.maxRollers(p);
+    return !Gen.checkBearing(p).length;
+  }
   function fillBearSizes(sel) {
     const v = sel || $('bs').value, kind = $('bt').value, rows = BEAR();
-    $('bs').innerHTML = rows.map(x => `<option value="${x.name}">${bearLabel(kind, x)}</option>`).join('') + (S.adv ? `<option value="custom">${t('Personalizzata')}</option>` : '');
+    // le misure che questo profilo non riesce a stampare restano nel menu, spente
+    $('bs').innerHTML = rows.map(x => bearFits(kind, x) ? `<option value="${x.name}">${bearLabel(kind, x)}</option>`
+      : `<option value="${x.name}"${S.adv ? '' : ' disabled'}>${bearLabel(kind, x)} · ${t('non con questo profilo')}</option>`).join('') + (S.adv ? `<option value="custom">${t('Personalizzata')}</option>` : '');
     $('bs').value = rows.some(x => x.name === v) || (v === 'custom' && S.adv) ? v : DEF_BEAR[kind];
   }
   function bearParams() {
-    const pr = PROFILES[$('prof').value];
+    const pr = PROF();
     return { part: 'bearing', kind: $('bt').value, b: num('bb'), D: num('bD'), B: num('bB'), rd: num('rd'), n: num('rn'), c: num('rc'),
       g: Math.max(0, num('bf') || 0), o: Math.max(0, num('bo') || 0), nozzle: pr ? pr.w : 0.4, N: +$('q').value };
   }
@@ -586,9 +613,9 @@ header{position:relative}
   // Nel tipo a rulli l'albero deve restare fermo nel foro, nella boccola deve girare.
   const bearFit = (kind, prof) => {
     const pr = PROFILES[prof] || { g: 0.3, c: 0.25, cr: 0.2 }, cad = prof === 'none';
-    return { rc: kind === 'classic' && !cad ? Math.round((pr.c + 0.05) * 100) / 100 : kind === 'roller' && pr.cr || pr.c, bf: cad || kind === 'classic' ? 0 : kind === 'roller' ? 0.1 : pr.g, bo: kind !== 'roller' && !cad ? 0.1 : 0 };
+    return { rc: kind === 'classic' && !cad ? Math.round((pr.c + 0.05) * 100) / 100 : kind === 'roller' && pr.cr || pr.c, bf: cad || kind === 'classic' ? 0 : kind === 'roller' ? 0.1 : pr.bg || pr.g, bo: kind !== 'roller' && !cad ? 0.1 : 0 };
   };
-  function fillFit() { const f = bearFit($('bt').value, $('prof').value); for (const id of ['rc', 'bf', 'bo']) $(id).value = f[id]; }
+  function fillFit() { const f = bearFit($('bt').value, profName()); for (const id of ['rc', 'bf', 'bo']) $(id).value = f[id]; }
   function fillCount() { set('rn', Gen.maxRollers(bearParams())); }
   function fillRollers() { set('rd', Gen.rollerSize(bearParams())); fillCount(); }
   function applyBearSize() {
@@ -636,7 +663,7 @@ header{position:relative}
     else $('profHint').textContent = g > 0
       ? t('Gioco {0} mm: circa {1} mm di spazio tutto attorno al filetto, impronta e foro della rondella più larghi di {0} mm.', fmt(g), fmt(Math.round(g / 1.5 * 100) / 100))
       : t('Misure nominali senza gioco: adatte al CAD o a pezzi da lavorare.');
-    const nz = PROFILES[$('prof').value]?.w ?? (g >= 0.2 ? 0.4 : 0);
+    const nz = PROF()?.w ?? (g >= 0.2 ? 0.4 : 0);
     if (nz && type !== 'bearing' && (type === 'nut' || $('kitNut').checked))
       $('profHint').textContent += ' ' + t('Dado ottimizzato per ugello da {0} mm: smusso inferiore a 45°, ingresso del foro allargato contro il piede d\'elefante, creste del filetto adattate all\'ugello.', fmt(nz));
     const co = $('tool').querySelector('option[value=custom]');
@@ -648,11 +675,16 @@ header{position:relative}
     const dr = !hasDrive ? '' : ' · ' + toolName({ drive, tool: $('tool').value, ds: num('ds') });
     $('headSum').textContent = headless
       ? t('{0}: filettato per tutta la lunghezza. Lo cambi nella scheda Testa.', head === 'rod' ? t('Barra filettata') : t('Grano') + dr)
-      : t('Testa {0}: la modifichi nella scheda Testa.', t(HEADS[head][2]) + dr);
+      : t('Testa {0}: la modifichi nella scheda Testa.', t(HEADS[head][1]) + dr);
   }
 
   $('sys').addEventListener('change', () => { if (S.base) $('size').value = ''; fillSizes(); applySize(); regen(true); });
-  $('size').addEventListener('change', () => { applySize(); regen(true); });
+  $('size').addEventListener('change', () => {
+    // «Personalizzata» scelta dal menu: le quote restano quelle della misura di prima, pronte da cambiare
+    if ($('size').value === 'custom' && S.size && S.size !== 'custom') S.base = S.size;
+    else applySize();
+    regen(true);
+  });
   $('lh').addEventListener('change', () => regen());
   $('d').addEventListener('change', () => {
     if (num('d') > 0) { $('size').value = SYS().rows.find(x => x.d === num('d'))?.name || 'custom'; applySize(); }
@@ -666,33 +698,49 @@ header{position:relative}
   $('head').addEventListener('change', () => { fillHead(); syncSize(); vis(); regen(true); });
   $('drive').addEventListener('change', () => { fillDrive(); syncSize(); vis(); regen(); });
   $('tool').addEventListener('change', () => { applyTool(); vis(); regen(); });
-  for (const id of ['ds', 'ds2']) $(id).addEventListener('input', () => { $('tool').value = 'custom'; });
+  for (const id of ['ds', 'ds2']) $(id).addEventListener('input', syncTool);
   for (const id of STD) $(id).addEventListener('input', syncSize);
   for (const id of ['P', 'starts']) $(id).addEventListener('input', syncPitch);
   // --- profili di stampa: gioco del filetto e qualità ---
+  // 0,25 con ugello da 0,4 viene dalle prove di stampa: 0,30 funziona ma fa poca presa, 0,20 si avvita ancora. bg: foro della boccola
   const PROFILES = {
-    fdm2: { g: 0.2, c: 0.15, q: 96, w: 0.2, minP: 0.4 }, fdm4: { g: 0.3, c: 0.25, cr: 0.2, q: 48, w: 0.4, minP: 0.7 }, fdm6: { g: 0.4, c: 0.35, q: 48, w: 0.6, minP: 1 },
+    fdm2: { g: 0.2, c: 0.15, q: 96, w: 0.2, minP: 0.4 }, fdm4: { g: 0.25, c: 0.25, cr: 0.2, bg: 0.3, q: 48, w: 0.4, minP: 0.7 }, fdm6: { g: 0.4, c: 0.35, q: 48, w: 0.6, minP: 1 },
     fdm8: { g: 0.5, c: 0.45, q: 48, w: 0.8, minP: 1.5 }, resin: { g: 0.1, c: 0.2, q: 96, w: 0, minP: 0.35 }, none: { g: 0, c: 0.1, q: 48, w: 0, minP: 0 }
   };
+  // Se un gioco cambia a mano il menu passa a «Personalizzato», ma il profilo di partenza resta in S.prof: dice l'ugello, gli avvisi e il seed.
+  const profName = () => S.prof || $('prof').value;
+  const PROF = () => PROFILES[profName()];
   function applyProfile() {
-    const pr = PROFILES[$('prof').value];
+    S.prof = null;
+    const pr = PROF();
     if (!pr) return;
     $('g').value = pr.g; $('q').value = String(pr.q);
     fillFit(); fillRollers();
   }
-  // in Standard l'impronta segue la norma e si adatta al gioco
-  $('prof').addEventListener('change', () => { applyProfile(); if (!S.adv) fillDrive(); vis(); regen(); });
-  $('g').addEventListener('input', () => { $('prof').value = 'custom'; vis(); });
+  function syncProf() {
+    const name = profName(), pr = PROFILES[name];
+    if (!pr) return;
+    const fit = bearFit($('bt').value, name), own = S.type === 'bearing' ? ['rc', 'bf', 'bo'].some(id => num(id) !== fit[id]) : num('g') !== pr.g;
+    S.prof = own ? name : null;
+    $('prof').value = own ? 'custom' : name;
+  }
+  $('prof').addEventListener('change', () => {
+    const v = $('prof').value;
+    if (v === 'custom') S.prof = S.prof || S.lastProf;
+    else { S.lastProf = v; applyProfile(); refitDrive(); syncSize(); fillBearSizes(); }
+    vis(); regen();
+  });
+  $('g').addEventListener('input', () => { syncProf(); refitDrive(); syncSize(); vis(); });
   for (const id of ['kitNut', 'kitWasher', 'split', 'splitKind']) $(id).addEventListener('change', () => regen(true));
   $('full').addEventListener('change', () => { $('b').disabled = $('full').checked; regen(); });
   for (const id of ['P', 'L', 'b', 's', 'ns', 'k', 'm', 'dk', 'ds', 'ds2', 'dt', 'w1', 'w2', 'wh', 'q', 'g', 'starts']) $(id).addEventListener('input', () => regen());
 
-  $('bt').addEventListener('change', () => { fillBearSizes(); fillFit(); applyBearSize(); regen(true); });
+  $('bt').addEventListener('change', () => { fillBearSizes(); fillFit(); syncProf(); applyBearSize(); regen(true); });
   $('bs').addEventListener('change', () => { applyBearSize(); regen(true); });
   for (const id of ['bb', 'bD', 'bB']) $(id).addEventListener('input', () => {
     $('bs').value = BEAR().find(x => x.b === num('bb') && x.D === num('bD') && x.B === num('bB'))?.name || 'custom';
   });
-  for (const id of ['bb', 'bD', 'bB', 'rc', 'bf', 'bo']) $(id).addEventListener('input', () => { fillRollers(); regen(true); });
+  for (const id of ['bb', 'bD', 'bB', 'rc', 'bf', 'bo']) $(id).addEventListener('input', () => { fillRollers(); syncProf(); vis(); regen(true); });
   $('rd').addEventListener('input', () => { fillCount(); regen(); });
   $('rn').addEventListener('input', () => regen());
 
@@ -701,6 +749,7 @@ header{position:relative}
     hideTip();
     const before = part();
     S.type = t;
+    syncProf(); fillBearSizes();
     for (const x of TABS) $('t-' + x).setAttribute('aria-pressed', t === x);
     vis();
     regen(part() !== before);
@@ -708,11 +757,17 @@ header{position:relative}
   for (const x of TABS) $('t-' + x).addEventListener('click', () => setType(x));
 
   // --- parametri e controlli ---
+  // Limiti scritti nei campi (min e max), solo per quelli che il pezzo usa. Se uno non va, gli altri controlli non servono.
+  function limits(ids) {
+    return ids.filter(id => !(num(id) >= +$(id).min && num(id) <= +$(id).max))
+      .map(id => t('{0}: da {1} a {2}.', $('cap-' + id).textContent.trim(), fmt(+$(id).min), fmt(+$(id).max)));
+  }
   function params() {
     if (S.type === 'bearing') {
       const p = bearParams(), w = Gen.bearW(p), notes = [];
       p.name = BEAR().find(x => x.name === $('bs').value)?.name;
-      p.errs = Gen.checkBearing(p);
+      p.errs = limits(['bb', 'bD', 'bB', 'bf', 'bo'].concat(p.kind === 'bush' ? [] : ['rc'], p.kind === 'roller' && Gen.rollerSize(p) > 0 ? ['rd', 'rn'] : []));
+      if (!p.errs.length) p.errs = Gen.checkBearing(p);
       if (p.kind === 'roller' && !p.errs.length) {
         if (2 * Gen.bearingGeo(p).Re < 4 * w) notes.push(t('I rulli sono sottili al centro e potrebbero rompersi. Meglio una misura più grande, un ugello più fine o il tipo Classico.'));
         if (2 * Gen.bearingGeo(p).Rp * Math.sin(Math.PI / p.n) - p.rd > 2 * p.c + 0.05) notes.push(t('Tra un rullo e l\'altro resta troppo spazio: possono inclinarsi e bloccarsi. Usa il diametro e il numero di rulli proposti.'));
@@ -731,7 +786,7 @@ header{position:relative}
     p.ns = num('ns');
     if (p.part === 'nut') p.s = p.ns;
     p.g = Math.max(0, num('g') || 0);
-    p.nozzle = PROFILES[$('prof').value]?.w ?? (p.g >= 0.2 ? 0.4 : 0); // ugello FDM: ottimizza il dado per la stampa
+    p.nozzle = PROF()?.w ?? (p.g >= 0.2 ? 0.4 : 0); // ugello FDM: ottimizza il dado per la stampa
     p.kitNut = p.part === 'bolt' && $('kitNut').checked;
     p.kitWasher = p.part === 'bolt' && $('kitWasher').checked;
     p.split = p.part === 'bolt' && $('split').checked;
@@ -741,7 +796,7 @@ header{position:relative}
     if (!(p.d > 0)) e.push('Diametro non valido.');
     if (p.part === 'washer') {
       if (!(p.w1 >= p.d)) e.push('Il foro deve essere almeno quanto il diametro.');
-      if (!(p.w2 > p.w1 + 0.6)) e.push('Il diametro esterno deve superare il foro.');
+      if (!(p.w2 > p.w1 + p.g + 0.6)) e.push('Il diametro esterno deve superare il foro.');
       if (!(p.wh > 0)) e.push('Spessore non valido.');
     } else {
       if (!(p.P > 0) || p.P > p.d / 2) e.push('Il passo deve essere maggiore di 0 e al massimo metà del diametro.');
@@ -753,10 +808,13 @@ header{position:relative}
         else e.push(...Gen.checkHead(p));
       } else if (!(p.m >= p.P)) e.push("L'altezza del dado deve essere almeno un passo.");
       if (p.kitNut && !(num('ns') > p.d * 1.1 && p.m >= p.P)) e.push('Controlla chiave e altezza del dado nella scheda Dado.');
-      if (p.kitWasher && !(p.w1 >= p.d && p.w2 > p.w1 + 0.6 && p.wh > 0)) e.push('Controlla le misure della rondella nella scheda Rondella.');
+      if (p.kitWasher && !(p.w1 >= p.d && p.w2 > p.w1 + p.g + 0.6 && p.wh > 0)) e.push('Controlla le misure della rondella nella scheda Rondella.');
     }
+    const bolt = p.part === 'bolt', nut = p.part === 'nut' || p.kitNut, wash = p.part === 'washer' || p.kitWasher, dr = bolt && p.head !== 'hex' && p.drive !== 'none';
+    const lim = limits(['d', 'g'].concat(p.part === 'washer' ? [] : ['P', 'starts'], bolt ? ['L'] : [], bolt && !p.headless && !Object.is(num('b'), S.autoB) ? ['b'] : [],
+      !bolt || p.headless ? [] : p.head === 'hex' ? ['s', 'k'] : ['dk', 'k'], dr ? ['dt'] : [], dr && !isStd('ds', 'ds2') ? (p.drive === 'hex' ? ['ds'] : ['ds', 'ds2']) : [], nut ? ['ns', 'm'] : [], wash ? ['w1', 'w2', 'wh'] : []));
     // avvisi per la stampa (non bloccano il download)
-    const minP = PROFILES[$('prof').value]?.minP ?? (p.g >= 0.2 ? 0.7 : 0);
+    const minP = PROF()?.minP ?? (p.g >= 0.2 ? 0.7 : 0);
     const grip = (p.form === 'tr' ? 0.5 : 0.5413) * p.P - 2 * Gen.threadGap(p).cr - (p.part === 'nut' || p.kitNut ? Gen.nutTrunc(p) : 0); // profondità di presa rimasta tra vite e dado
     const notes = [];
     if (p.part !== 'washer' && p.P < minP)
@@ -767,16 +825,16 @@ header{position:relative}
         : t('Con gioco {0} mm il filetto fa poca presa ({1} mm): va bene per prove, non per serraggi.', fmt(p.g), fmt(grip)));
     if (p.split && p.d < 5) notes.push(t('Le due metà di una vite così piccola sono molto sottili e fragili: da M5 in su vengono meglio.'));
     p.note = notes.join(' ');
-    p.errs = e;
+    p.errs = lim.length && !(dr && !(p.ds > 0)) ? lim : e;
     return p;
   }
 
   // --- scena 3D ---
   let scene, cam, ren, mesh, shadow, drag = null;
-  const three = typeof THREE !== 'undefined';
+  let three = typeof THREE !== 'undefined';
+  if (three) try { ren = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { three = false; } // WebGL spento o assente
   if (three) {
     const box = $('view');
-    ren = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     ren.setPixelRatio(Math.min(devicePixelRatio, 2));
     ren.outputEncoding = THREE.sRGBEncoding;
     ren.toneMapping = THREE.ACESFilmicToneMapping;
@@ -953,7 +1011,7 @@ header{position:relative}
     el.addEventListener('dblclick', () => setView('iso'));
     $('views').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) setView(v); });
   }
-  if (!three) $('views').hidden = true;
+  if (!three) { $('views').hidden = true; document.querySelector('.hud .hint').hidden = true; }
 
   // --- rigenerazione ---
   let timer = 0, refitNext = false;
@@ -962,12 +1020,9 @@ header{position:relative}
     clearTimeout(timer);
     timer = setTimeout(run, 120);
   }
-  // ISO 4014: lunghezza filettata b = 2d+6 (L ≤ 125), 2d+12 (L ≤ 200), 2d+25 oltre
-  function autoB() {
-    const d = num('d'), L = num('L');
-    const b = L <= 125 ? 2 * d + 6 : L <= 200 ? 2 * d + 12 : 2 * d + 25;
-    $('b').value = Math.min(L, b);
-  }
+  // Tratto filettato secondo le norme: b = 2d+6 per le teste esagonali (ISO 4014), 2d+12 per le altre (ISO 4762); 6 mm in più oltre 125 mm, 19 oltre 200
+  const threadLen = (d, L, head) => Math.min(L, 2 * d + (head === 'hex' ? 6 : 12) + (L <= 125 ? 0 : L <= 200 ? 6 : 19));
+  function autoB() { $('b').value = threadLen(num('d'), num('L'), $('head').value); S.autoB = num('b'); }
   // geometria del pezzo (con eventuale kit di dado e rondella affiancati)
   function buildGeo(p) {
     // un solo oggetto: lo slicer non deve separare i rulli dagli anelli
@@ -1018,45 +1073,57 @@ header{position:relative}
       };
     }
     const thr = threadName(p), kf = p.form === 'tr' ? 0.5 : 0.5413, gs = p.g > 0 ? `_${t('gioco')}${p.g}` : '';
-    const norm = p.sys === 'metric' ? null : p.sys === 'tr' ? 'ISO 2904' : 'ASME B1.1';
+    // la norma si cita solo se il pezzo la rispetta: misura, passo e quote dell'elenco
+    const r0 = p.row, listed = !!r0.name && r0.d === p.d, coarse = listed && Math.abs(r0.P - p.P) < 1e-6 && p.starts === (r0.starts || 1);
+    const pitch = coarse || (listed && p.sys !== 'metric' && r0.fine.includes(p.P)), by = (ok, x) => ok && x ? ' · ' + x : '';
     const core = [t('Diametro di nocciolo'), fmt(p.d - 2 * kf * p.P) + ' mm'];
     if (p.part === 'bolt') {
       const H = HEADS[p.head], hasDr = !p.headless || p.head === 'set';
       const dr = p.head === 'hex' || p.head === 'rod' || p.drive === 'none' ? '' : toolName(p);
       const tot = p.headless || p.head === 'csk' ? p.L : p.k + p.L;
       const name = p.head === 'rod' ? t('Barra {0}', `${thr} × ${fmt(p.L)}`) : p.head === 'set' ? t('Grano {0}', `${thr} × ${fmt(p.L)}`) : `${thr} × ${fmt(p.L)}`;
-      const desc = p.head === 'rod' ? `${t('Barra filettata')} · ${norm || H[1]}` : p.head === 'set' ? `${t('Grano')}${dr ? ' · ' + dr : ''} · ${norm || H[1]}`
-        : `${t('Vite {0}', t(H[0]))}${dr ? ' · ' + dr : ''} · ${norm || H[1]}`;
-      const file = `${kit ? 'kit' : t(p.head === 'rod' ? 'barra' : p.head === 'set' ? 'grano' : 'vite')}_${slug(thr)}x${p.L}${p.headless ? '' : '_' + t(H[2])}${hasDr && dr ? '_' + slug(dr.toLowerCase()) : ''}${p.kitNut ? '_' + t('dado') : ''}${p.kitWasher ? '_' + t('rondella') : ''}${p.split ? '_' + t(p.hinge ? 'pieghevole' : 'due-meta') : ''}${gs}.stl`;
+      const own = p.head === 'hex' ? ['s', 'k'] : p.head === 'rod' ? [] : p.head === 'set' ? ['ds', 'ds2', 'dt'] : dr ? ['dk', 'k', 'ds', 'ds2', 'dt'] : ['dk', 'k'];
+      const iso = p.head === 'hex' && p.b >= p.L ? 'ISO 4017' : NORMS[p.head] || NORMS[p.head + '/' + p.drive];
+      const norm = p.sys === 'metric' ? by(coarse && isStd(...own) && (!dr || p.tool !== 'custom'), iso) : by(pitch, p.sys === 'tr' ? 'ISO 2904' : 'ASME B1.1');
+      const desc = (p.head === 'rod' ? t('Barra filettata') : p.head === 'set' ? t('Grano') : t('Vite {0}', t(H[0]))) + (dr ? ' · ' + dr : '') + norm;
+      const file = `${kit ? 'kit' : t(p.head === 'rod' ? 'barra' : p.head === 'set' ? 'grano' : 'vite')}_${slug(thr)}x${p.L}${p.headless ? '' : '_' + t(H[1])}${hasDr && dr ? '_' + slug(dr.toLowerCase()) : ''}${p.kitNut ? '_' + t('dado') : ''}${p.kitWasher ? '_' + t('rondella') : ''}${p.split ? '_' + t(p.hinge ? 'pieghevole' : 'due-meta') : ''}${gs}.stl`;
       return { name, desc: desc + (p.split ? ' · ' + t(p.hinge ? 'pieghevole' : 'in due metà') : '') + kit, file, stats: [[t('Altezza totale'), fmt(tot) + ' mm'], core, [t('Filetto'), fmt(p.headless ? p.L : Math.min(p.b, p.head === 'csk' ? p.L - p.k : p.L)) + ' mm']] };
     }
     if (p.part === 'nut') return {
-      name: t('Dado {0}', thr), desc: `${t('Dado esagonale')} · ${p.sys === 'metric' ? 'ISO 4032' : p.sys === 'tr' ? 'ISO 2904' : 'ASME B18.2.2'}`,
+      name: t('Dado {0}', thr), desc: t('Dado esagonale') + (p.sys === 'tr' ? by(pitch, 'ISO 2904') : by(coarse && isStd('ns', 'm'), p.sys === 'metric' ? 'ISO 4032' : 'ASME B18.2.2')),
       file: `${t('dado')}_${slug(thr)}_${t('esagonale')}${gs}.stl`,
       stats: [[t('Altezza'), fmt(p.m) + ' mm'], [t('Su spigoli'), fmt(p.s / Math.cos(Math.PI / 6)) + ' mm'], [t('Foro minimo'), fmt(p.d - 2 * kf * p.P) + ' mm']]
     };
-    const wn = p.sys === 'metric' ? 'M' + fmt(p.d) : (p.row && p.row.d === p.d ? p.row.name : 'Ø' + fmt(p.d));
+    const wn = p.sys === 'metric' ? 'M' + fmt(p.d) : (p.row.name && p.row.d === p.d ? p.row.name : 'Ø' + fmt(p.d));
     return {
-      name: t('Rondella {0}', wn), desc: `${t('Rondella piana')} · ${p.sys === 'metric' || p.sys === 'tr' ? 'ISO 7089' : 'SAE'}`,
+      name: t('Rondella {0}', wn), desc: t('Rondella piana') + by(listed && isStd('w1', 'w2', 'wh'), p.sys === 'unc' || p.sys === 'unf' ? 'SAE' : Gen.ISO.some(x => x.d === p.d) ? 'ISO 7089' : ''),
       file: `${t('rondella')}_${slug(wn)}_${p.w1}x${p.w2}x${p.wh}${gs}.stl`,
       stats: [[t('Foro'), fmt(p.w1) + ' mm'], [t('Esterno'), fmt(p.w2) + ' mm'], [t('Spessore'), fmt(p.wh) + ' mm']]
     };
   }
   function run() {
-    if (!S.adv) autoB();
+    if (!S.adv || Object.is(num('b'), S.autoB)) autoB(); // un valore scritto a mano resta finché non si cambia misura
     vis();
     const p = params();
-    if (!S.seedDirty) $('seed').value = encodeSeed();
+    if (!S.seedDirty) showSeed();
     $('warn').hidden = !p.errs.length;
     $('warn').textContent = p.errs.map(x => t(x)).join(' ');
-    $('dl').disabled = !!p.errs.length;
     $('note').hidden = !p.note || !!p.errs.length;
     $('note').textContent = p.note;
-    if (p.errs.length) return;
-    const { g, kit, pieces, whole, pins, hinge } = buildGeo(p), D = describe(p, kit);
+    $('splitKindBox').hidden = !p.split;
+    let made = null;
+    if (!p.errs.length) try { made = buildGeo(p); } catch (e) {
+      console.error(e);
+      $('warn').hidden = false;
+      $('warn').textContent = t('Non riesco a generare questo pezzo: prova a cambiare qualche misura.');
+    }
+    $('dl').disabled = !made;
+    document.querySelector('main').classList.toggle('stale', !made); // l'anteprima è ancora quella del pezzo precedente
+    if (!made) { $('splitHint').hidden = true; $('msg').textContent = ''; return; }
+    const { g, kit, pieces, whole, pins, hinge } = made, D = describe(p, kit);
     S.geo = g; S.file = D.file.replace(/\.stl$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // niente accenti nei nomi dei file
     S.pieces = pieces; S.whole = whole;
-    $('splitHint').hidden = $('splitKindBox').hidden = !p.split;
+    $('splitHint').hidden = !p.split;
     if (hinge) $('splitHint').textContent = t('Si stampa in un pezzo solo, sdraiato e senza supporti. Piegalo sul primo strato finché le metà combaciano, poi avvita il dado: è lui a tenerle chiuse.');
     else if (p.split) $('splitHint').textContent = (p.fold ? t('Attorno all\'impronta non c\'è posto per la cerniera: restano due metà da incollare.') + ' ' : '') + (pins
       ? t('Si stampano sdraiate, senza supporti. Per unirle usa la colla e {0} pezzetti di filamento da 1,75 mm, lunghi {1} mm, nei fori interni.', pins.z.length, fmt(pins.len))
@@ -1067,8 +1134,7 @@ header{position:relative}
     stats(D.stats.concat([['STL', kb > 1024 ? fmt(kb / 1024) + ' MB' : Math.round(kb) + ' KB']]), p.kind === 'roller' || p.kind === 'classic' ? p.c : p.g);
     show(g, refitNext);
     refitNext = false;
-    $('msg').textContent = S.pending || '';
-    S.pending = '';
+    $('msg').textContent = '';
   }
   function stats(rows, g) {
     if (g > 0) rows.splice(rows.length - 1, 0, [t('Gioco'), fmt(g) + ' mm']);
@@ -1134,14 +1200,17 @@ header{position:relative}
         const off = x => Math.abs(x.b - num('bb')) + Math.abs(x.D - num('bD')) + Math.abs(x.B - num('bB'));
         $('bs').value = BEAR().reduce((a, x) => off(x) < off(a) ? x : a).name;
       }
-      if ($('prof').value === 'custom') { // profilo più vicino al gioco scelto
-        const g = num('g') || 0;
-        $('prof').value = Object.keys(PROFILES).reduce((a, k) => Math.abs(PROFILES[k].g - g) < Math.abs(PROFILES[a].g - g) ? k : a, 'fdm4');
+      if (S.prof) $('prof').value = S.prof;
+      if ($('prof').value === 'custom') { // seed senza ugello: il profilo più vicino al gioco scelto
+        const off = S.type === 'bearing' ? k => Math.abs(bearFit($('bt').value, k).rc - num('rc')) : k => Math.abs(PROFILES[k].g - (num('g') || 0));
+        $('prof').value = Object.keys(PROFILES).reduce((a, k) => off(k) < off(a) - 1e-9 ? k : a, 'fdm4');
       }
       applyProfile();
+      fillDrive();
       applyBearSize();
     }
     fillSizes(); fillBearSizes();
+    syncSize(); // l'altezza del dado si può cambiare anche in Standard
     vis();
   }
   $('mode').addEventListener('click', () => {
@@ -1177,12 +1246,12 @@ header{position:relative}
   const toolCode = id => String(id).replace(/"/g, 'in');
   // valori che la norma e il profilo darebbero: tutto ciò che è uguale non entra nel seed
   function seedDefaults(sys, size, d, head, drive, prof, g, L) {
-    const S_ = Gen.SYS[sys], row = size === 'custom' ? { ...Gen.defaults(d), fine: [], starts: 1 } : S_.rows.find(x => x.name === size);
+    const S_ = Gen.SYS[sys], row = size === 'custom' ? Gen.custom(sys, d) : S_.rows.find(x => x.name === size);
     const hd = Gen.headDefaults(row, head, drive, 0, S_.form), dd = Gen.headDefaults(row, head, drive, g, S_.form), pr = PROFILES[prof];
     return {
       P: row.P, starts: row.starts || 1, s: hd.s, k: hd.k, dk: hd.dk, ds: dd.ds, ds2: dd.ds2, dt: dd.dt, tool: dd.tool || 'custom',
       ns: row.s, m: row.m, w1: row.w1, w2: row.w2, wh: row.wh, g: pr ? pr.g : 0, q: pr ? pr.q : 48,
-      b: Math.min(L, L <= 125 ? 2 * d + 6 : L <= 200 ? 2 * d + 12 : 2 * d + 25)
+      b: threadLen(d, L, head)
     };
   }
   function bearDefaults(p, prof) {
@@ -1191,7 +1260,7 @@ header{position:relative}
     return { ...bearFit(p.kind, prof), q: pr ? pr.q : 48, rd: q.rd, rn: Gen.maxRollers({ ...q, rd: num('rd') }) };
   }
   function encodeBearing() {
-    const p = bearParams(), prof = $('prof').value, def = bearDefaults(p, prof);
+    const p = bearParams(), prof = profName(), def = bearDefaults(p, prof);
     const x = BEAR().find(r => r.name === $('bs').value);
     const out = [CODES.tab.bearing, x && p.kind !== 'bush' ? x.name : [p.b, p.D, p.B].map(nstr).join('x'), CODES.bear[p.kind], CODES.prof[prof], CODES.mode[S.adv ? 1 : 0]];
     for (const [key, id] of Object.entries(BQUOTE)) {
@@ -1210,6 +1279,7 @@ header{position:relative}
       else if (t === 'S' || t === 'A') c.flags = t === 'A' ? 1 : 0;
       else if (Gen.BEARINGS.roller.some(x => x.name === t)) c.dims = Gen.BEARINGS.roller.find(x => x.name === t);
       else if ((m = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(t))) c.dims = { b: +m[1], D: +m[2], B: +m[3] };
+      else if (/^q\d/.test(t) && !/^q(48|96)$/.test(t)) return { err: t }; // la qualità ha solo due valori
       else if ((m = /^([a-z]+)(\d+(?:\.\d+)?)$/.exec(t)) && BQUOTE[m[1]]) c.ov[BQUOTE[m[1]]] = +m[2];
       else return { err: t };
     }
@@ -1219,11 +1289,11 @@ header{position:relative}
   function applyBearing(c) {
     const own = !PROFILES[c.prof], put = (id, v) => { if (v !== undefined) $(id).value = v; };
     const x = Gen.BEARINGS[c.kind].find(r => r.b === c.dims.b && r.D === c.dims.D && r.B === c.dims.B);
-    modeUI(!!c.flags || !x); // una misura fuori elenco esiste solo in Avanzata
-    $('bt').value = c.kind; $('prof').value = c.prof;
+    modeUI(!!c.flags || !x || own || Object.keys(c.ov).length > 0); // misure fuori elenco e quote cambiate esistono solo in Avanzata
+    $('bt').value = c.kind; $('prof').value = c.prof; S.prof = null;
     fillSizes(); fillBearSizes(x ? x.name : 'custom');
     for (const [id, k] of [['bb', 'b'], ['bD', 'D'], ['bB', 'B']]) $(id).value = c.dims[k];
-    applyProfile(); fillFit();
+    applyProfile(); fillFit(); S.lastProf = own ? S.lastProf : c.prof;
     if (own) { $('g').value = 0; $('q').value = '48'; }
     for (const id of ['q', 'rc', 'bf', 'bo']) put(id, c.ov[id]);
     applyBearSize();
@@ -1234,7 +1304,7 @@ header{position:relative}
   }
   function encodeSeed() {
     if (S.type === 'bearing') return encodeBearing();
-    const sys = $('sys').value, size = S.base || $('size').value, head = $('head').value, drive = $('drive').value, prof = $('prof').value, L = num('L');
+    const sys = $('sys').value, size = S.base || $('size').value, head = $('head').value, drive = $('drive').value, prof = profName(), L = num('L');
     const row = Gen.SYS[sys].rows.find(x => x.name === size);
     const out = [CODES.tab[S.type], row ? sizeCode(sys, row) : SYSP[sys] + 'D' + nstr(num('d')), 'L' + nstr(L),
       CODES.head[head], CODES.drive[drive], CODES.prof[prof], CODES.mode[S.adv ? 1 : 0]];
@@ -1247,6 +1317,12 @@ header{position:relative}
       if (Number.isFinite(v) && def[id] !== undefined && r3(v) !== r3(def[id])) out.push(key + nstr(v)); // quote che il pezzo non usa restano fuori
     }
     return out.join('-');
+  }
+  // con campi vuoti o fuori posto il codice non si potrebbe rileggere: meglio non mostrarlo
+  function showSeed() {
+    const v = encodeSeed(), c = decodeSeed(v);
+    $('seed').value = c.err || c.miss ? '' : v;
+    $('seedCopy').disabled = !$('seed').value;
   }
   // legge un seed; restituisce la configurazione o { err } con il codice che non va
   function decodeSeed(str) {
@@ -1270,6 +1346,7 @@ header{position:relative}
       else if (t === 'PG') c.flags |= 96; // pieghevole: sempre in due metà
       else if ((m = /^L(\d+(?:\.\d+)?)$/.exec(t))) c.L = +m[1];
       else if ((m = /^(M|UNC|UNF|TR)D(\d+(?:\.\d+)?)$/.exec(t))) { c.sys = flip(SYSP)[m[1]]; c.size = 'custom'; c.ov.d = +m[2]; }
+      else if (/^q\d/.test(t) && !/^q(48|96)$/.test(t)) return { err: t };
       else if ((m = /^([a-z]+)(\d+(?:\.\d+)?)$/.exec(t)) && QUOTE[m[1]]) c.ov[QUOTE[m[1]]] = +m[2];
       else if ((m = /^u(.+)$/.exec(t))) toolTok = m[1];
       else {
@@ -1289,9 +1366,11 @@ header{position:relative}
   function applySeed(c) {
     if (c.tab === 'bearing') return applyBearing(c);
     const put = (id, v) => { if (v !== undefined) $(id).value = v; };
-    modeUI(!!(c.flags & 1));
+    // in Standard si cambia solo l'altezza del dado: con altre quote o misure fuori elenco serve Avanzata, dove si vedono
+    modeUI(!!(c.flags & 1) || c.size === 'custom' || c.tool !== undefined || !PROFILES[c.prof] || Object.keys(c.ov).some(k => k !== 'm'));
     $('head').value = c.head; $('drive').value = c.drive; $('prof').value = c.prof;
     applyProfile();
+    if (PROFILES[c.prof]) S.lastProf = c.prof;
     const own = !PROFILES[c.prof]; // profilo personalizzato: gioco 0 e qualità 48 salvo diversa indicazione
     put('g', c.ov.g ?? (own ? 0 : undefined));
     put('q', c.ov.q !== undefined ? String(c.ov.q) : own ? '48' : undefined);
@@ -1327,8 +1406,9 @@ header{position:relative}
   }
   $('seed').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadSeed(); } });
   $('seedCopy').addEventListener('click', async () => {
-    if (S.seedDirty) { S.seedDirty = false; $('seed').value = encodeSeed(); }
+    if (S.seedDirty) { S.seedDirty = false; showSeed(); }
     const v = $('seed').value, b = $('seedCopy');
+    if (!v) return;
     let ok = true;
     try { await navigator.clipboard.writeText(v); }
     catch { $('seed').select(); ok = document.execCommand('copy'); }
@@ -1460,6 +1540,7 @@ header{position:relative}
   addEventListener('resize', placeTip);
 
   $('drive').value = 'hex';
+  S.lastProf = $('prof').value;
   fillBearSizes('608');
   applyBearSize();
   applyProfile();

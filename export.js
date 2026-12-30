@@ -361,7 +361,8 @@
 
   // Impronta scavata da z = 0 a z = dt; c = allargamento dovuto al gioco. Restituisce il bordo sulla faccia.
   // ef: smusso a 45° all'ingresso, dove i lati si allontanano dall'asse
-  function pocket(B, drive, ds, ds2, dt, c0, ef) {
+  // roof: fondo a cono, l'impronta si restringe verso l'asse fino alla scala s in h mm
+  function pocket(B, drive, ds, ds2, dt, c0, ef, roof) {
     const walls = []; // [punto(s), curva o segmento, normale verso l'asse]
     const off = z => c0 + Math.max(0, ef - z);
     const polygon = at => at(c0).forEach((_, i, all) => {
@@ -381,17 +382,20 @@
       };
       for (let i = 0; i < 6; i++) for (const h of [0, 1]) walls.push({ f: z => s => { const [r, t] = xy(h + s, off(z)), a = t + i * Math.PI / 3; return [r * Math.cos(a), r * Math.sin(a), z]; }, curve: true });
     }
-    const open = [], floor = [], op = cubic(0, 1, 24);
-    for (const [z0, z1] of ef ? [[0, ef], [ef, dt]] : [[0, dt]]) walls.forEach((w, i) => {
-      const nx = walls[(i + 1) % walls.length], kind = w.curve ? { op } : 'line', g0 = w.f(z0), g1 = w.f(z1), tilt = z1 === ef ? Math.SQRT1_2 : 0;
+    const open = [], floor = [], op = cubic(0, 1, 24), end = dt + roof.h, scale = z => z > dt ? 1 - (1 - roof.s) * (z - dt) / roof.h : 1;
+    for (const w of walls) { const f = w.f; w.f = z => { const g = f(z), k = scale(z); return k === 1 ? g : s => { const q = g(s); return [q[0] * k, q[1] * k, z]; }; }; }
+    for (const [z0, z1] of (ef ? [[0, ef], [ef, dt]] : [[0, dt]]).concat(roof.h ? [[dt, end]] : [])) walls.forEach((w, i) => {
+      const nx = walls[(i + 1) % walls.length], kind = w.curve ? { op } : 'line', g0 = w.f(z0), g1 = w.f(z1);
+      // pendenza della parete: 45° all'ingresso, sul fondo quanto serve per arrivare alla scala s
+      const m = w.curve ? 0 : z1 === ef ? 1 : z0 === dt ? -(g0(0)[0] * w.n[0] + g0(0)[1] * w.n[1]) * (1 - roof.s) / roof.h : 0, l = Math.hypot(1, m);
       const lo = B.edge(g0, kind), hi = B.edge(g1, kind), va = B.edge(seg(g0(0), g1(0)), 'line'), vb = B.edge(seg(nx.f(z0)(0), nx.f(z1)(0)), 'line');
       const sf = w.curve ? B.bsurf((s, z) => w.f(z)(s), op, poly1(z0, z1))
-        : tilt ? B.plane(g0(0), [w.n[0] * tilt, w.n[1] * tilt, -tilt], [w.n[1], -w.n[0], 0]) : B.plane(g0(0), [...w.n, 0], [0, 0, 1]);
+        : m ? B.plane(g0(0), [w.n[0] / l, w.n[1] / l, -m / l], [w.n[1], -w.n[0], 0]) : B.plane(g0(0), [...w.n, 0], [0, 0, 1]);
       B.face(sf, [[B.flip(lo), va, hi, B.flip(vb)]], !w.curve);
       if (z0 === 0) open.push(B.flip(lo));
-      if (z1 === dt) floor.push(hi);
+      if (z1 === end) floor.push(hi);
     });
-    B.cap(dt, false, [floor]);
+    B.cap(end, false, [floor]);
     return open;
   }
 
@@ -446,7 +450,7 @@
       if (rim) B.cap(k, true, [rim, s.low]); else face = s.low;
     }
     const rims = [face];
-    if (drive !== 'none') rims.push(pocket(B, drive, p.ds, drive === 'slot' && !(p.ds2 > 0) ? Gen.slotLen(Gen.driveR(head, p.dk, k, p.dt), p.ds) : p.ds2, p.dt, c, Gen.leadIn({ ...p, head, drive })));
+    if (drive !== 'none') rims.push(pocket(B, drive, p.ds, drive === 'slot' && !(p.ds2 > 0) ? Gen.slotLen(Gen.driveR(head, p.dk, k, p.dt), p.ds) : p.ds2, p.dt, c, Gen.leadIn({ ...p, head, drive }), Gen.driveRoof({ ...p, head, drive })));
     B.cap(0, false, rims);
     return B.close();
   }

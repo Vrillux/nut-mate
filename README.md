@@ -6,7 +6,7 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
-**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.2.1](CHANGELOG.md)
+**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.3.0](CHANGELOG.md)
 
 ## What it does
 
@@ -109,7 +109,7 @@ Dimensions changed by hand are added at the end: `hd7`, for example, is a 7 mm h
 | `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | English, French, Spanish and German texts. Spotted a clumsy translation? Tell me or fix it there |
 | `gen.js` | size tables and geometry, no dependencies |
 | `export.js` | 3MF and STEP export, no dependencies |
-| `tests/` | mesh, export and translation checks |
+| `tests/` | mesh, export, translation and page checks (open `tests/page.html` from a local server) |
 | `vendor/` | three.js and fonts, included in the project |
 
 Code comments are in Italian. `gen.js` also works on its own, in the browser (`Gen`) or in Node:
@@ -117,7 +117,7 @@ Code comments are in Italian. `gen.js` also works on its own, in the browser (`G
 ```js
 const Gen = require('./gen.js');
 const m8 = Gen.SYS.metric.rows.find(r => r.name === 'M8');
-const nut = Gen.nut({ ...m8, N: 96, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 });
+const nut = Gen.nut({ ...m8, N: 96, g: 0.25, nozzle: 0.4, form: 'iso', starts: 1 });
 require('fs').writeFileSync('nut-m8.stl', Buffer.from(Gen.stl(nut, 'M8 nut')));
 ```
 
@@ -125,7 +125,7 @@ require('fs').writeFileSync('nut-m8.stl', Buffer.from(Gen.stl(nut, 'M8 nut')));
 
 ```js
 require('./export.js');
-const p = { ...m8, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 };
+const p = { ...m8, g: 0.25, nozzle: 0.4, form: 'iso', starts: 1 };
 require('fs').writeFileSync('nut-m8.step', Gen.step([{ kind: 'nut', p }], 'M8 nut'));
 ```
 

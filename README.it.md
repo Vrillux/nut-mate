@@ -6,7 +6,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.2.1](CHANGELOG.it.md)
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.3.0](CHANGELOG.it.md)
 
 ## Cosa fa
 
@@ -99,7 +99,7 @@ Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado
 | `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | testi in inglese, francese, spagnolo e tedesco. Se trovi una traduzione da migliorare, dimmelo o correggila lì |
 | `gen.js` | tabelle delle misure e geometria, senza dipendenze |
 | `export.js` | esportazione 3MF e STEP, senza dipendenze |
-| `tests/` | controlli su mesh, esportazioni e traduzioni |
+| `tests/` | controlli su mesh, esportazioni, traduzioni e pagina (apri `tests/page.html` da un server locale) |
 | `vendor/` | three.js e caratteri, inclusi nel progetto |
 
 `gen.js` si può usare anche da solo, nel browser (`Gen`) o in Node:
@@ -107,7 +107,7 @@ Le misure cambiate a mano si aggiungono in fondo: `hd7`, per esempio, è un dado
 ```js
 const Gen = require('./gen.js');
 const m8 = Gen.SYS.metric.rows.find(r => r.name === 'M8');
-const dado = Gen.nut({ ...m8, N: 96, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 });
+const dado = Gen.nut({ ...m8, N: 96, g: 0.25, nozzle: 0.4, form: 'iso', starts: 1 });
 require('fs').writeFileSync('dado-m8.stl', Buffer.from(Gen.stl(dado, 'dado M8')));
 ```
 
@@ -115,7 +115,7 @@ require('fs').writeFileSync('dado-m8.stl', Buffer.from(Gen.stl(dado, 'dado M8'))
 
 ```js
 require('./export.js');
-const p = { ...m8, g: 0.3, nozzle: 0.4, form: 'iso', starts: 1 };
+const p = { ...m8, g: 0.25, nozzle: 0.4, form: 'iso', starts: 1 };
 require('fs').writeFileSync('dado-m8.step', Gen.step([{ kind: 'nut', p }], 'dado M8'));
 ```
 

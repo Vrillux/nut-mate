@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Prova della pagina</title>
+<!-- Prova i comandi della pagina vera in un riquadro. Uso: python3 -m http.server 8080, poi apri http://localhost:8080/tests/page.html -->
+<style>body{font:15px/1.5 system-ui;margin:24px}iframe{width:1100px;height:700px;border:1px solid #ccc}.no{color:#b00020}</style>
+<h1 id="sum">In corso…</h1>
+<ol id="out"></ol>
+<iframe id="app"></iframe>
+<script>
+const keep = ['nut-mate-lang', 'nut-mate-mode', 'nut-mate-format'].map(k => [k, localStorage.getItem(k)]); // preferenze da rimettere alla fine
+const frame = document.getElementById('app'), wait = ms => new Promise(r => setTimeout(r, ms));
+let w, d, crash = [];
+const $ = id => d.getElementById(id), fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true }));
+async function open(noWebGL) {
+  const html = (await (await fetch('../index.html', { cache: 'no-store' })).text()).replace('<head>', `<head><base href="${new URL('../', location)}">${noWebGL ? '<script>HTMLCanvasElement.prototype.getContext = (f => function (k, ...a) { return /webgl/.test(k) ? null : f.call(this, k, ...a); })(HTMLCanvasElement.prototype.getContext);<\/script>' : ''}`);
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  frame.src = url;
+  await new Promise(r => { frame.onload = r; });
+  w = frame.contentWindow; d = w.document; crash = [];
+  w.addEventListener('error', e => crash.push(e.message));
+  await wait(400);
+}
+async function put(id, v) {
+  const el = $(id);
+  if (el.type === 'checkbox') el.checked = v; else el.value = v;
+  if (el.tagName !== 'SELECT' && el.type !== 'checkbox') fire(el, 'input');
+  fire(el, 'change');
+  await wait(160);
+}
+async function seed(s) { await put('seed', s); return $('seedMsg').textContent; }
+async function click(id) { $(id).click(); await wait(160); }
+async function advanced(on) { if (($('mode').getAttribute('aria-checked') === 'true') !== on) await click('mode'); }
+const code = () => $('seed').value, warn = () => $('warn').hidden ? '' : $('warn').textContent, ok = () => !warn() && !$('dl').disabled && !crash.length;
+
+const TESTS = {
+  'senza WebGL la pagina funziona': async () => { await open(true); await put('lang', 'en'); return ok() && !!code() && /not available/.test($('load').textContent); },
+  'ogni seed torna uguale': async () => {
+    await open(); await put('lang', 'en');
+    for (const s of ['V-M8-L30-CIL-BRU-F4-S', 'V-TR8x8-L40-ESA-NOI-F6-A-SX', 'D-UNC1/4-L30-ESA-NOI-F4-A-hd7', 'V-M8-L30-ESA-NOI-F8-A-KD-gi0.45', 'C-608-RUL-F4-S', 'C-608-CLA-F4-A-gr0.35', 'C-9x22x7-CLA-F4-A', 'V-M8-L30-ESA-NOI-F4-S-KD-PG', 'V-M12-L50-ESA-NOI-F4-A-fil15']) {
+      await seed(s);
+      if (code() !== s || !ok()) return `${s} → ${code()} ${warn()}`;
+    }
+    return true;
+  },
+  'misura fuori elenco in Standard: apre Avanzata': async () => { await seed('V-MD9-L30-ESA-NOI-F4-S'); return ok() && code() === 'V-MD9-L30-ESA-NOI-F4-A'; },
+  'qualità inesistente: seed rifiutato': async () => /q50/.test(await seed('V-M8-L30-ESA-NOI-F4-A-q50')),
+  'cambio ugello con impronta a taglio': async () => { await advanced(true); await seed('V-M8-L30-CIL-TAG-F4-A'); await put('prof', 'fdm8'); return ok() && code() === 'V-M8-L30-CIL-TAG-F8-A'; },
+  'lama scelta su un grano': async () => { await seed('V-M8-L30-GRA-TAG-F4-A'); await put('tool', '1.6'); return ok(); },
+  'il tratto filettato segue la misura': async () => { await seed('V-M8-L30-ESA-NOI-F4-A'); await put('size', 'M12'); await put('L', 60); return $('b').value === '30' && code() === 'V-M12-L60-ESA-NOI-F4-A'; },
+  'gioco a mano: l\'ugello resta': async () => { await seed('V-M8-L30-ESA-NOI-F8-A-KD'); await put('g', 0.45); const a = $('prof').value === 'custom' && /-F8-/.test(code()) && /0\.8 mm/.test($('profHint').textContent); await put('g', 0.5); return a && $('prof').value === 'fdm8'; },
+  'cuscinetto personalizzato: in Standard torna al gioco giusto': async () => { await seed('C-608-CLA-PER-A'); await advanced(false); return $('rc').value === '0.3' && $('prof').value === 'fdm4'; },
+  'ugello da 0,4: filetto a 0,25, boccola a 0,30': async () => { await seed('V-M8-L30-ESA-NOI-F4-S'); const a = $('g').value; await seed('C-608-BOC-F4-S'); return a === '0.25' && $('bf').value === '0.3'; },
+  'norma citata solo se rispettata': async () => {
+    const has = async (s, x) => { await seed(s); return ($('desc').textContent.match(/ISO \d+/) || [''])[0] === x; };
+    return await has('V-M8-L60-ESA-NOI-F4-S', 'ISO 4014') && await has('V-M8-L30-ESA-NOI-F4-S-TF', 'ISO 4017') && await has('V-M8-L30-CIL-BRU-F4-S', 'ISO 4762') && await has('V-M8-L30-CIL-TAG-F4-S', '') && await has('D-M8-L30-ESA-NOI-F4-S-hd40', '');
+  },
+  'rulli: spente le misure non adatte all\'ugello': async () => { await seed('C-6004-RUL-F6-S'); return ok() && [...$('bs').options].find(o => o.value === '608').disabled; },
+  '«Personalizzata» dal menu non cambia le quote': async () => { await seed('V-UNC1/4-L30-ESA-NOI-F4-A'); await put('size', 'custom'); return ok() && $('P').value === '1.27'; },
+  'riscrivere la norma riporta il menu': async () => { await seed('V-M8-L30-CIL-BRU-F4-A'); await put('ds', 6.5); const a = $('tool').value; await put('ds', 6); return a === 'custom' && $('tool').value === '6'; },
+  'dado cambiato in Standard: in Avanzata è personalizzato': async () => { await seed('D-M10-L30-ESA-NOI-F4-S'); await put('m', 12); await advanced(true); return $('size').value === 'custom' && code() === 'D-M10-L30-ESA-NOI-F4-A-hd12'; },
+  'campo vuoto: niente seed e niente download': async () => { await seed('V-M8-L30-ESA-NOI-F4-A'); await put('L', ''); const a = !code() && $('dl').disabled; await put('L', 30); return a && ok(); },
+  'limiti dei campi': async () => { await put('L', 5000); return /500/.test(warn()) && $('dl').disabled; },
+  'rondella con il foro troppo largo': async () => { await seed('R-M8-L30-ESA-NOI-F4-A-re9.05-gi2'); return !!warn(); },
+  'due metà spente durante un errore': async () => { await seed('V-M8-L30-ESA-NOI-F4-S-PG'); await put('L', 1); await put('split', false); return $('splitHint').hidden && $('splitKindBox').hidden; }
+};
+(async () => {
+  let bad = 0;
+  for (const [name, f] of Object.entries(TESTS)) {
+    let r;
+    try { r = await f(); } catch (e) { r = e.message; }
+    const li = document.createElement('li');
+    if (r !== true) { bad++; li.className = 'no'; }
+    li.textContent = `${r === true ? '✓' : '✗'} ${name}${typeof r === 'string' ? ': ' + r : ''}`;
+    document.getElementById('out').append(li);
+  }
+  for (const [k, v] of keep) v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+  document.getElementById('sum').textContent = `${Object.keys(TESTS).length} prove, ${bad} problemi`;
+})();
+</script>

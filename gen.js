@@ -1,4 +1,4 @@
-// Generatore di geometria per viti, dadi e rondelle metrici ISO.
+// Generatore di geometria per viti, barre, dadi, rondelle e cuscinetti (metrici ISO, UNC, UNF e trapezoidali).
 // Ogni pezzo è una sequenza di "anelli" (N punti a quota z, raggio variabile con l'angolo)
 // cuciti tra loro: la mesh risultante è chiusa (watertight) e pronta per la stampa.
 (function (root) {
@@ -80,6 +80,17 @@
     tr: { label: 'Trapezoidale TR', form: 'tr', rows: trRows() }
   };
 
+  // Valori di partenza per un diametro fuori elenco: la riga più vicina dello stesso sistema, in proporzione.
+  // In pollici e nel trapezoidale il passo resta quello della riga vicina, che esiste davvero; si riduce solo per diametri molto più piccoli.
+  function custom(sys, d) {
+    if (sys === 'metric') { const r = defaults(d); return { ...r, name: ISO.includes(r) ? r.name : '', starts: 1 }; }
+    const rows = SYS[sys].rows, near = rows.reduce((a, x) => Math.abs(x.d - d) < Math.abs(a.d - d) ? x : a), f = d / near.d, o = { name: '', d, fine: [], starts: 1 };
+    for (const c of COLS.slice(4)) o[c] = r1(near[c] * f);
+    o.w1 = r1(d + (near.w1 - near.d) * f);
+    o.P = f < 0.8 ? Math.max(0.1, Math.round(near.P * f * 20) / 20) : near.P;
+    return o;
+  }
+
   // Profilo del filetto. ISO/UNC/UNF: 60°, cresta P/8, fondo P/4, profondità 0,5413 P.
   // Trapezoidale: 30°, cresta e fondo 0,366 P, profondità 0,5 P.
   // I punti d'angolo cadono su multipli del campionamento, così il filetto resta netto.
@@ -133,7 +144,7 @@
     const best = list[i];
     let ds = best.ds, ds2 = drive === 'slot' ? slotLen(rb, ds) : best.ds2, tool = best.id;
     if (!fit(best)) { // testa troppo piccola anche per l'utensile più piccolo: riduce in scala
-      const f = (rb - 0.35) / driveShape(drive, ds, ds2, rb).rmax;
+      const f = Math.max(0, rb - 0.35) / driveShape(drive, ds, ds2, rb).rmax;
       ds = Math.floor(ds * f * 100) / 100; ds2 = drive === 'slot' ? slotLen(rb, ds) : Math.floor(ds2 * f * 100) / 100; tool = 'custom';
     }
     return { dk, k, ds, ds2, dt, tool };
@@ -175,15 +186,6 @@
     return Math.floor(2 * Math.sqrt(Math.max((rb - 0.3) ** 2 - (w / 2) ** 2, w * w / 4)) * 10) / 10;
   }
 
-  // Profilo ISO metrico (60°): 0 = cresta (diametro maggiore), 1 = fondo (diametro minore).
-  function prof(u) {
-    u -= Math.floor(u);
-    if (u < 0.125) return 0;
-    if (u < 0.4375) return (u - 0.125) / 0.3125;
-    if (u < 0.6875) return 1;
-    return 1 - (u - 0.6875) / 0.3125;
-  }
-
   // Raggio di un esagono (apotema a) all'angolo t, con uno spigolo a t = 0
   function hexR(a, t) {
     const s = Math.PI / 3;
@@ -210,16 +212,18 @@
       const t = g.t ? g.t[j] : TAU * j / N;
       pos[p++] = g.r[j] * Math.cos(t); pos[p++] = g.r[j] * Math.sin(t); pos[p++] = g.z;
     }
-    const idx = [];
-    const last = loop ? M : M - 1;
+    const idx = [], last = loop ? M : M - 1, [s, e] = threadZone(rings);
     for (let i = 0; i < last; i++) {
+      if (i >= s && i < e) continue;
       const a0 = i * N, b0 = ((i + 1) % M) * N;
       for (let j = 0; j < N; j++) {
-        const j1 = (j + 1) % N;
-        // la diagonale (i,j)→(i+1,j+1) segue l'elica: filetto netto, senza scalini
-        const a = a0 + j, b = a0 + j1, c = b0 + j1, d = b0 + j;
+        const j1 = (j + 1) % N, a = a0 + j, b = a0 + j1, c = b0 + j1, d = b0 + j;
         idx.push(a, b, c, a, c, d);
       }
+    }
+    if (e > s) {
+      const cols = Array.from({ length: N }, (_, j) => corners(rings, s, e, i => rings[i].r[j]));
+      for (let j = 0; j < N; j++) zip(rings, cols[j], cols[(j + 1) % N], j, (j + 1) % N, N, (a, b, c) => idx.push(a, b, c));
     }
     if (!loop) {
       const c0 = M * N, c1 = c0 + 1, o = (M - 1) * N;
@@ -231,7 +235,45 @@
         idx.push(o + j, o + j1, c1);
       }
     }
-    return { pos, idx: new Uint32Array(idx) };
+    return compact(pos, idx);
+  }
+
+  // ---------- filetto: solo i punti che servono ----------
+  // Gli anelli del filetto (quelli con dz) sono fittissimi: a ogni anello l'elica avanza di un campione. Tra uno spigolo e l'altro
+  // però i punti di una colonna sono allineati: si tengono solo gli spigoli e la superficie non cambia, ma i triangoli sono 10-20 volte meno.
+  function threadZone(rings) {
+    const s = rings.findIndex(g => g.dz);
+    if (s < 0) return [0, 0];
+    let e = s;
+    while (e + 1 < rings.length && rings[e + 1].dz) e++;
+    return [s, e];
+  }
+  // anelli da tenere in una colonna, tra s ed e: gli estremi e i punti in cui il raggio r(i) cambia pendenza
+  function corners(rings, s, e, r) {
+    const out = [s];
+    for (let i = s + 1; i < e; i++) {
+      const z0 = rings[i - 1].z, z1 = rings[i].z, z2 = rings[i + 1].z, r0 = r(i - 1);
+      if (Math.abs(r0 + (r(i + 1) - r0) * (z1 - z0) / (z2 - z0) - r(i)) > 1e-8) out.push(i);
+    }
+    out.push(e);
+    return out;
+  }
+  // Cuce due colonne vicine (a, b: elenchi di anelli). Unisce i punti sulla stessa elica, che da una colonna all'altra sale di dz: così il filetto resta netto.
+  function zip(rings, a, b, ja, jb, W, tri) {
+    const dz = rings[a[0]].dz, up = rings[a[a.length - 1]].z > rings[a[0]].z ? 1 : -1, key = (l, i, k) => i < l.length ? up * (rings[l[i]].z / dz - k) : Infinity;
+    for (let i = 0, j = 0; i + 1 < a.length || j + 1 < b.length;) {
+      const A = a[i] * W + ja, B = b[j] * W + jb;
+      if (key(b, j + 1, 1) <= key(a, i + 1, 0) + 1e-6) tri(A, B, b[++j] * W + jb); else tri(A, B, a[++i] * W + ja);
+    }
+  }
+  // toglie i vertici che nessun triangolo usa
+  function compact(pos, idx) {
+    const map = new Int32Array(pos.length / 3).fill(-1), I = new Uint32Array(idx.length);
+    let n = 0;
+    for (let k = 0; k < idx.length; k++) { const v = idx[k]; if (map[v] < 0) map[v] = n++; I[k] = map[v]; }
+    const P = new Float32Array(3 * n);
+    map.forEach((m, v) => { if (m >= 0) for (let k = 0; k < 3; k++) P[3 * m + k] = pos[3 * v + k]; });
+    return { pos: P, idx: I };
   }
 
   function ringOf(N, z, f, th) {
@@ -285,6 +327,21 @@
     const set = p.head === 'set', rb = set ? coreTip(p) - threadGap(p).cr : bottomR(p.head, p.dk, p.k) - (p.head === 'csk' ? cskEdge(p) : 0);
     const sh = driveShape(p.drive, p.ds, p.ds2, set ? rb : driveR(p.head, p.dk, p.k, p.dt));
     return Math.max(0, Math.min(0.25, rb - sh.rmax - (p.g || 0) / 2 - 0.5, p.dt / 2));
+  }
+  // Fondo dell'impronta a cono, come la punta di un trapano: la vite si stampa con l'impronta verso il piano e un fondo piatto
+  // sarebbe sospeso nel vuoto, con i fili che cadono nel foro. A 45° ogni strato poggia sul precedente (solo FDM).
+  // h: altezza oltre dt · s: scala dell'impronta in cima, dove resta un piccolo tetto largo due ugelli. p.flat: fondo piatto (metà sdraiate)
+  function driveRoof(p) {
+    const none = { h: 0, s: 1 }, set = p.head === 'set', c = (p.g || 0) / 2;
+    if (p.flat || !(p.nozzle > 0) || !p.drive || p.drive === 'none' || p.head === 'hex' || p.head === 'rod') return none;
+    const w = p.drive === 'hex' || p.drive === 'slot' ? p.ds : p.drive === 'torx' ? (p.ds2 > 0 ? p.ds2 : 0.72 * p.ds) : p.ds2 > 0 ? p.ds2 : 0.2 * p.ds;
+    const half = w / 2 + c, top = set || p.head === 'csk' ? p.L : p.k + p.L; // half: distanza dall'asse dei lati più vicini
+    let h = Math.min(half - p.nozzle, top - 1 - p.dt);
+    if (!set) { // sotto la testa il cono non deve svuotare il gambo
+      const core = p.d / 2 - (p.form === 'tr' ? 0.5 : 0.5413) * p.P - threadGap(p).cr, r = driveShape(p.drive, p.ds, p.ds2, driveR(p.head, p.dk, p.k, p.dt)).rmax + c;
+      if (r * (1 - (p.k - p.dt) / half) > 0.6 * core) h = Math.min(h, p.k - p.dt - 0.4);
+    }
+    return h > 0.1 ? { h, s: 1 - h / half } : none;
   }
   // Raccordo a 45° sotto la testa, nel punto in cui le viti stampate si spezzano. Resta dentro il foro della rondella.
   const filletOf = (p, plain) => { const f = Math.min(0.025 * p.d, 0.6) + (p.g || 0) / 2; return plain > f + 0.05 ? f : 0; };
@@ -341,6 +398,7 @@
     if (p.head === 'set') {
       if (p.drive === 'none') return errs;
       const c = (p.g || 0) / 2, rb = coreTip(p) - threadGap(p).cr, sh = driveShape(p.drive, p.ds, p.ds2, rb);
+      if (rb - c < 0.4) { errs.push('Il grano è troppo piccolo per avere un\'impronta con questo gioco: scegli una misura più grande, un ugello più fine o nessuna impronta.'); return errs; }
       if (!(p.ds > 0)) errs.push('Misura impronta non valida.');
       if (!(p.dt > 0)) errs.push('Profondità impronta non valida.');
       else if (p.dt > p.L - 1) errs.push('L\'impronta è più profonda del grano.');
@@ -372,13 +430,14 @@
   // Anelli della vite dal basso all'alto; i primi np formano l'impronta, dal fondo verso l'esterno.
   function boltRings(p) {
     const { d, P, N } = p, head = p.head || 'hex', drive = head === 'hex' || head === 'rod' ? 'none' : (p.drive || 'none');
-    const { cr, dc } = threadGap(p), th = thread(p.form, P, N, p.starts, -dc), h = th.h, R = d / 2, rings = [], ef = leadIn({ ...p, head, drive });
+    const { cr, dc } = threadGap(p), th = thread(p.form, P, N, p.starts, -dc), h = th.h, R = d / 2, rings = [], ef = leadIn({ ...p, head, drive }), roof = driveRoof({ ...p, head, drive });
     const headless = head === 'rod' || head === 'set', k = headless ? 0 : p.k, c = (p.g || 0) / 2;
     const rTip = coreTip({ d, P, form: p.form });
     let L = p.L;
     if (headless) {
       if (drive !== 'none') { // grano: impronta sulla faccia appoggiata al piano
         const sh = driveShape(drive, p.ds, p.ds2, rTip - cr), tt = snapTheta(N, sh.corners), f = t => sh.f(t) + c;
+        if (roof.h) rings.push(ringOf(N, p.dt + roof.h, t => f(t) * roof.s, tt));
         rings.push(ringOf(N, p.dt, f, tt), ringOf(N, ef, f, tt));
         if (ef) rings.push(ringOf(N, 0, t => f(t) + ef, tt));
       }
@@ -392,6 +451,7 @@
       if (drive !== 'none') {
         const sh = driveShape(drive, p.ds, p.ds2, driveR(head, p.dk, k, p.dt)), tt = snapTheta(N, sh.corners);
         const f = t => sh.f(t) + c; // impronta allargata del gioco
+        if (roof.h) rings.push(ringOf(N, p.dt + roof.h, t => f(t) * roof.s, tt));
         rings.push(ringOf(N, p.dt, f, tt), ringOf(N, ef, f, tt));
         if (ef) rings.push(ringOf(N, 0, t => f(t) + ef, tt));
       }
@@ -410,8 +470,8 @@
     };
     let zl = zt > 1e-9 ? (fr ? [0, fr] : [0]).concat(grid(zt, L, dz)) : grid(0, L, dz);
     if (head === 'csk' && cr === 0) zl = zl.slice(1); // il cono finisce già sul diametro del gambo
-    for (const zs of zl) rings.push(ringOf(N, k + zs, t => shaft(zs, t)));
-    return { rings, np: drive === 'none' ? 0 : ef ? 3 : 2 };
+    for (const zs of zl) rings.push({ ...ringOf(N, k + zs, t => shaft(zs, t)), dz: zs < zt - 1e-9 ? 0 : dz });
+    return { rings, np: drive === 'none' ? 0 : 2 + (ef ? 1 : 0) + (roof.h ? 1 : 0) };
   }
 
   // ---------- vite in due metà ----------
@@ -461,7 +521,7 @@
   // Le due metà già sdraiate sul piano di taglio (z = 0), con l'asse della vite lungo Y. w: larghezza massima.
   // p.fold: un pezzo solo da piegare, invece di due da incollare. Se attorno all'impronta non c'è posto per la cerniera restano due metà da incollare (hinge null).
   function splitBolt(p) {
-    const { rings, np } = boltRings(p), N = p.N, M = rings.length, n = N / 2, H = rings[M - 1].z, pins = p.fold ? null : splitPins(p);
+    const { rings, np } = boltRings({ ...p, flat: true }), N = p.N, M = rings.length, n = N / 2, H = rings[M - 1].z, pins = p.fold ? null : splitPins(p);
     const { t: ht, gap } = foldSize(p, np > 0);
     const at = (g, j) => g.t ? g.t[j % N] : TAU * (j % N) / N, exact = j => rings.every(g => Math.abs(at(g, j) - TAU * j / N) < 1e-9);
     // il taglio passa dove ogni anello ha un punto: a 0°, oppure a 45° o 90° se lì ci sono gli spigoli dell'impronta
@@ -512,7 +572,9 @@
           else { const a = at(g, s + j) - TAU * s / N; add(r * Math.cos(a), g.z, r * Math.sin(a)); }
         }
       });
-      for (let i = 0; i + 1 < M; i++) if (!room || i !== np - 1) for (let j = 0; j < n; j++) {
+      const [zs, ze] = threadZone(rings), cols = ze > zs ? Array.from({ length: W }, (_, j) => corners(rings, zs, ze, i => rings[i].r[(s + j) % N] - (j === 0 ? cut[0](i) : j === n ? cut[1](i) : 0))) : [];
+      for (let j = 0; j + 1 < cols.length; j++) zip(rings, cols[j], cols[j + 1], j, j + 1, W, tri);
+      for (let i = 0; i + 1 < M; i++) if ((i < zs || i >= ze) && (!room || i !== np - 1)) for (let j = 0; j < n; j++) {
         const a = i * W + j, b = a + 1, d = a + W, c = d + 1;
         tri(a, b, c); tri(a, c, d);
       }
@@ -531,8 +593,8 @@
         return m;
       });
       for (const side of [0, 1]) {
-        const pt = i => [Math.abs(pos[3 * i]), y0 - pos[3 * i + 1], i], col = side ? n : 0, out = [], inn = [];
-        for (let i = np; i < M; i++) out.push(pt(i * W + col));
+        const pt = i => [Math.abs(pos[3 * i]), y0 - pos[3 * i + 1], i], col = side ? n : 0, kept = new Set(cols[col]), out = [], inn = [];
+        for (let i = np; i < M; i++) if (!cols.length || i < zs || i > ze || kept.has(i)) out.push(pt(i * W + col));
         for (let i = np - 1; i >= 0; i--) inn.push(pt(i * W + col));
         inn.push(pt(c0));
         for (const m of holes) for (let k = 0; k <= K / 2; k++) inn.push(pt(m[side ? (K - k) % K : k]));
@@ -566,7 +628,7 @@
         if (h) for (let i = 0; i < pos.length; i += 3) { pos[i] = -pos[i]; pos[i + 1] = -pos[i + 1]; } // girata: testa contro testa
         return { pos, idx, notch, axis: c0 };
       }
-      const g = { pos: Float32Array.from(pos), idx: Uint32Array.from(idx) };
+      const g = compact(pos, idx);
       return p.lh ? mirror(g) : g;
     };
     const parts = [half(0), half(1)];
@@ -581,7 +643,7 @@
       quad(l1, r1, R1, L1); quad(l0, l1, L1, L0); quad(r0, R0, R1, r1);
       if (np) quad(l0, L0, R0, r0); else { quad(l0, L0, cb, ca); quad(ca, cb, R0, r0); }
     }
-    const g = { pos: Float32Array.from([...A.pos, ...B.pos]), idx: Uint32Array.from(idx) }, [inn, out] = room;
+    const g = compact(A.pos.concat(B.pos), idx), [inn, out] = room;
     return { parts: [p.lh ? mirror(g) : g], w: 2 * w, pins, hinge: { t: ht, gap, spans: np ? [[-out, -inn], [inn, out]] : [[-out, out]] } };
   }
   // Triangoli di un poligono semplice in senso antiorario, un'orecchia alla volta. V: [x, y, indice]
@@ -629,7 +691,7 @@
     const csk = Math.min(R + cl + 0.15 * P, rc0 - 0.5), cskB = Math.min(csk + (w ? 0.2 : 0), rc0 - 0.5);
     const rMin = R - h + cl + nutTrunc(p);
     const inner = z => t => Math.max(R - h * th.f(z / P - th.st * t / TAU) + cl, rMin, z < m / 2 ? cskB - z : csk - (m - z));
-    for (const z of grid(0, m, th.lead / N).reverse()) rings.push(ringOf(N, z, inner(z)));
+    for (const z of grid(0, m, th.lead / N).reverse()) rings.push({ ...ringOf(N, z, inner(z)), dz: th.lead / N });
     const g = build(rings, N, true);
     return p.lh ? mirror(g) : g;
   }
@@ -804,6 +866,6 @@
     return { pos, idx };
   }
 
-  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, checkHead, bolt, splitBolt, splitPins, nut, washer, stl, prof, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
+  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, driveRoof, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, custom, checkHead, bolt, splitBolt, splitPins, nut, washer, stl, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
   if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
 })(this);
