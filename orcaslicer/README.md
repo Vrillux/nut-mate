@@ -1,6 +1,6 @@
 # nut-mate for OrcaSlicer
 
-Need a screw you don't have at home, or a size you can't find? nut-mate generates 3D-printable screws, nuts, washers and bearings in its own tab inside OrcaSlicer. Pick a size, check the part in 3D and add it to the plate.
+Need a screw you don't have at home, or a size you can't find? nut-mate generates 3D-printable screws, nuts, washers and bearings in its own tab inside OrcaSlicer. Pick a size, check the part in 3D and add it to the plate. It can also cut a model in two and add a screw joint.
 
 ![The nut-mate tab in OrcaSlicer with an M10 screw, its nut and washer](images/01-cover.jpg)
 
@@ -27,6 +27,18 @@ Choose the part, pick the size and press **Add to plate**. You can also save the
 If that doesn't work on Windows or Linux, the plugin opens the folder with the STL, so you can drag it onto the plate.
 
 A screw, nut and washer made together arrive as one object. Use *Split to objects* to separate them.
+
+## Cut a model, screw it back together
+
+Is a model too tall for your printer, or easier to print in two pieces? Load its STL in the **Joint** tab and nut-mate cuts it in two, with a threaded stud on the lower half and the matching hole in the upper one. An orange plane shows where the cut goes. You can move it yourself, or press one button to find the best screw and the best spot. Print the two halves and screw them together: they line up again, without glue.
+
+![The Joint tab with a tower and the orange plane that shows the cut](images/11-screw-joint.jpg)
+
+**Add to plate** puts both halves on the plate, already turned the right way. Print with at least 4 walls; the thread needs no supports.
+
+![The same tower split in two, with the threaded stud between the halves](images/12-two-halves.jpg)
+
+The cut is flat and horizontal. To cut in another direction, turn the model first and save it again as STL. The model stays on your computer.
 
 ## Foldable screws
 
@@ -85,7 +97,7 @@ Every configuration has a code. Send it to someone, they paste it and get the sa
 ## Good to know
 
 - The plugin does not use the network. It remembers only the language, the mode and the file format.
-- With a 0.4 mm nozzle I have printed M4 to M8 and TR8 screws, foldable M8 screws, and the 608 and 6803 bearings. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
+- With a 0.4 mm nozzle I have printed M4 to M8 and TR8 screws, foldable M8 screws, M8, M10 and M12 joints, and the 608 and 6803 bearings. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
 - Printed parts don't replace metal ones where there's a load or a safety risk.
 
 If you print something, tell me your printer, your nozzle and which clearance fits best.

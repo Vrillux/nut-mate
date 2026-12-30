@@ -111,7 +111,7 @@
       if (u < c + f + r0) return 1;
       return 1 - (u - c - f - r0) / f;
     };
-    return { f: fn, h: (form === 'tr' ? 0.5 : 0.5413) * P, lead: P * st, st };
+    return { f: fn, h: (form === 'tr' ? 0.5 : 0.5413) * P, lead: P * st, st, fl: f };
   }
   // Raggio dell'estremità smussata (punta della vite, faccia del grano)
   function coreTip(p) {
@@ -696,6 +696,29 @@
     return p.lh ? mirror(g) : g;
   }
 
+  // ---------- giunto a vite ----------
+  // Unisce due metà di un modello tagliato: un perno da fondere in una e una forma da sottrarre all'altra, che lascia il foro filettato.
+  // p: come per il dado, più jl (quanto sporge il perno) e je (quanto entra nella sua metà).
+  // Quote della forma, dal piano del taglio (z = 0): imbocco, creste, fondo a cono a 45° che si stampa senza supporti.
+  function jointGeo(p) {
+    const { cr, dc } = threadGap(p), tr = p.form === 'tr', R = p.d / 2, h = (tr ? 0.5 : 0.5413) * p.P;
+    const rMin = R - h + cr + nutTrunc(p), depth = p.jl + 1, C = depth + R + cr; // il perno si ferma 1 mm prima; il cono ha raggio C - z
+    const ze = C - rMin + 0.1 * p.P, tip = Math.min(0.6, 0.5 * (C - ze));
+    // Strette fino in fondo, le due metà devono tornare allineate: quando si toccano, i fianchi del perno tirano su quelli del foro.
+    // Il filetto del foro va quindi spostato del gioco che c'è su quel fianco, lungo l'asse (i due profili hanno in comune lo spigolo u = 0).
+    const shift = 2 * cr * Math.tan((tr ? 15 : 30) * Math.PI / 180);
+    return { cr, dc, R, h, rMin, depth, C, ze, tip, H: C - tip, mouth: R + cr + 0.15 * p.P + (p.nozzle > 0 ? 0.2 : 0), shift };
+  }
+  const jointStud = p => ({ ...p, head: 'rod', drive: 'none', L: p.je + p.jl, b: p.je + p.jl });
+  function joint(p) {
+    const G = jointGeo(p), { P, N } = p, th = thread(p.form, P, N, p.starts, G.dc), dz = th.lead / N, off = p.je - 2 * G.cr * th.fl * P / G.h; // come G.shift, con il fianco arrotondato al campionamento
+    const f = z => t => Math.min(Math.max(G.R - G.h * th.f((z + off) / P - th.st * t / TAU) + G.cr, G.rMin, G.mouth - z), G.C - z);
+    const rings = grid(off, G.ze + off, dz).map(v => v - off).map(z => ({ ...ringOf(N, z, f(z)), dz }));
+    rings.push(ringOf(N, G.H, () => G.tip));
+    const g = build(rings, N, false);
+    return p.lh ? mirror(g) : g;
+  }
+
   // Filetto sinistrorso: specchia il pezzo in X e inverte l'ordine dei vertici (le normali restano verso l'esterno)
   function mirror(g) {
     for (let i = 0; i < g.pos.length; i += 3) g.pos[i] = -g.pos[i];
@@ -858,14 +881,14 @@
     const nv = parts.reduce((a, x) => a + x.g.pos.length, 0), ni = parts.reduce((a, x) => a + x.g.idx.length, 0);
     const pos = new Float32Array(nv), idx = new Uint32Array(ni);
     let po = 0, io = 0;
-    for (const { g, dx } of parts) {
+    for (const { g, dx, dy = 0, dz = 0 } of parts) {
       const base = po / 3;
-      for (let i = 0; i < g.pos.length; i += 3) { pos[po++] = g.pos[i] + dx; pos[po++] = g.pos[i + 1]; pos[po++] = g.pos[i + 2]; }
+      for (let i = 0; i < g.pos.length; i += 3) { pos[po++] = g.pos[i] + dx; pos[po++] = g.pos[i + 1] + dy; pos[po++] = g.pos[i + 2] + dz; }
       for (let i = 0; i < g.idx.length; i++) idx[io++] = g.idx[i] + base;
     }
     return { pos, idx };
   }
 
-  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, driveRoof, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, custom, checkHead, bolt, splitBolt, splitPins, nut, washer, stl, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
+  const api = { SYS, nutTrunc, thread, threadGap, dome, cskEdge, leadIn, driveRoof, filletOf, coreTip, bottomR, merge, ISO, TOOLS, slotLen, driveR, defaults, headDefaults, custom, checkHead, bolt, splitBolt, splitPins, nut, jointGeo, jointStud, joint, washer, stl, BEARINGS, bearW, bearingGeo, classicGeo, maxRollers, rollerSize, checkBearing, bearingParts, bearing };
   if (typeof module !== 'undefined') module.exports = api; else root.Gen = api;
 })(this);

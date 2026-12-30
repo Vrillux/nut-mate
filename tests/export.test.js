@@ -36,6 +36,10 @@ for (const [sys, S] of Object.entries(Gen.SYS)) if (!only || only === sys) S.row
   const base = { ...row, ns: row.s, N: 48, form: S.form, starts: row.starts || 1 }, lh = n % 2 === 1;
   for (const [g, nozzle] of [[0, 0], [0.1, 0], [0.2, 0.2], [0.3, 0.4], [0.4, 0.6], [0.5, 0.8]])
     check(`${sys} ${row.name} dado ${g}`, [{ kind: 'nut', p: { ...base, g, nozzle, lh } }]);
+  for (const [g, nozzle] of [[0, 0], [0.1, 0], [0.25, 0.4], [0.5, 0.8]]) {
+    const p = { ...base, g, nozzle, lh, jl: Math.max(5, Math.ceil(4 * row.P), Math.round(1.2 * row.d)), je: Math.max(3, Math.round(0.7 * row.d)) };
+    check(`${sys} ${row.name} giunto ${g}`, [{ kind: 'stud', p }, { kind: 'joint', p, dx: row.d + 8 }]);
+  }
   check(`${sys} ${row.name} rondella`, [{ kind: 'washer', p: { ...base, g: 0.3 } }]);
   ['hex', 'cyl', 'button', 'csk', 'set', 'rod'].forEach((head, i) => {
     for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot']) {

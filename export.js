@@ -23,7 +23,7 @@
     const out = [], dir = [];
     let at = 0, dirLen = 0;
     for (const [name, text] of files) {
-      const raw = utf8(text), z = await deflate(raw), data = z || raw, nm = utf8(name);
+      const raw = typeof text === 'string' ? utf8(text) : new Uint8Array(text), z = await deflate(raw), data = z || raw, nm = utf8(name);
       const common = new DataView(new ArrayBuffer(26));
       [[0, 20], [2, 0x0800], [4, z ? 8 : 0], [6, 0], [8, 0x21]].forEach(([o, v]) => common.setUint16(o, v, true)); // data fissa: 1/1/1980
       [[10, crc32(raw)], [14, data.length], [18, raw.length]].forEach(([o, v]) => common.setUint32(o, v, true));
@@ -46,12 +46,12 @@
   // parts: [{ g, dx, name }]
   function threemf(parts, title) {
     const num = v => String(+v.toFixed(5)), objs = [], items = [];
-    parts.forEach(({ g, dx = 0, name }, n) => {
+    parts.forEach(({ g, dx = 0, dy = 0, name }, n) => {
       const P = g.pos, I = g.idx, v = [], t = [];
       for (let i = 0; i < P.length; i += 3) v.push(`<vertex x="${num(P[i])}" y="${num(P[i + 1])}" z="${num(P[i + 2])}"/>`);
       for (let i = 0; i < I.length; i += 3) t.push(`<triangle v1="${I[i]}" v2="${I[i + 1]}" v3="${I[i + 2]}"/>`);
       objs.push(`<object id="${n + 1}" type="model" name="${xml(name || title)}"><mesh><vertices>${v.join('')}</vertices><triangles>${t.join('')}</triangles></mesh></object>`);
-      items.push(`<item objectid="${n + 1}" transform="1 0 0 0 1 0 0 0 1 ${num(dx)} 0 0"/>`);
+      items.push(`<item objectid="${n + 1}" transform="1 0 0 0 1 0 0 0 1 ${num(dx)} ${num(dy)} 0"/>`);
     });
     const H = '<?xml version="1.0" encoding="UTF-8"?>\n', PK = 'http://schemas.openxmlformats.org/package/2006/';
     return zip([
@@ -468,6 +468,17 @@
     B.cap(m, true, [out.high, inn.high]);
     return B.close();
   }
+  // forma per il foro del giunto (Gen.joint): imbocco e filetto pieno, poi il cono che lo chiude
+  function jointSolid(W, dx, p) {
+    const B = solid(W, dx), G = Gen.jointGeo(p), o = threadOf(p), cells = [], mid = G.depth / 2, cone = linear(G.C, 0, -1);
+    o.R = G.R + G.cr; o.c += G.dc; o.top = 1 - Gen.nutTrunc(p) / o.h; o.phase += (p.je - G.shift) / p.P;
+    threadCells(cells, 0, mid, o, [linear(G.mouth, 0, -1)], -1);
+    threadCells(cells, mid, G.ze, o, [cone], 1);
+    bandCells(cells, G.ze, G.H, cone);
+    const s = lateral(B, cells, false);
+    B.cap(0, false, [s.low]); B.cap(G.H, true, [s.high]);
+    return B.close();
+  }
   function washerSolid(W, dx, p) {
     const B = solid(W, dx), r1 = (p.w1 + (p.g || 0)) / 2, r2 = p.w2 / 2, h = p.wh, c = Math.min(0.15 * h, 0.2), oc = [], ic = [];
     bandCells(oc, 0, c, linear(r2 - c, 0, 1)); bandCells(oc, c, h - c, linear(r2, 0, 0)); bandCells(oc, h - c, h, linear(r2 - c + h, 0, -1));
@@ -493,10 +504,10 @@
     return B.close();
   });
 
-  // parts: [{ kind: 'bolt' | 'nut' | 'washer' | 'bearing', p, dx }], con gli stessi parametri delle funzioni di Gen
+  // parts: [{ kind: 'bolt' | 'nut' | 'washer' | 'bearing' | 'stud' | 'joint', p, dx }], con gli stessi parametri delle funzioni di Gen
   function step(parts, title) {
     const W = writer(), name = String(title || 'nut-mate').replace(/[^\x20-\x7e]/g, '_').replace(/'/g, "''");
-    const make = { bolt: boltSolid, nut: nutSolid, washer: washerSolid, bearing: bearingSolids };
+    const make = { bolt: boltSolid, nut: nutSolid, stud: (W, dx, p) => boltSolid(W, dx, Gen.jointStud(p)), joint: jointSolid, washer: washerSolid, bearing: bearingSolids };
     const solids = parts.flatMap(x => make[x.kind](W, x.dx || 0, x.p)), A = W.add;
     const app = A("APPLICATION_CONTEXT('automotive design')");
     A(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,${app})`);
@@ -513,6 +524,6 @@
       + W.lines.map((s, i) => `#${i + 1}=${s};`).join('\n') + '\nENDSEC;\nEND-ISO-10303-21;\n';
   }
 
-  Gen.threemf = threemf; Gen.step = step;
+  Gen.threemf = threemf; Gen.step = step; Gen.zip = zip;
   if (typeof module !== 'undefined') module.exports = Gen;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,13 +2,23 @@
 
 [English](README.md) · **Italiano**
 
-Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Funziona nel browser, senza installare nulla, in italiano, inglese, francese, spagnolo e tedesco.
+Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 3D. Scegli la misura, guardi il pezzo e lo scarichi in STL, 3MF o STEP. Può anche tagliare in due un tuo modello e aggiungere un giunto a vite. Funziona nel browser, senza installare nulla, in italiano, inglese, francese, spagnolo e tedesco.
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.3.0](CHANGELOG.it.md)
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.4.0](CHANGELOG.it.md)
 
 **C'è anche il plugin per OrcaSlicer**: nut-mate si apre in una sua scheda dentro lo slicer e aggiunge il pezzo al piatto. [Scopri il plugin e come installarlo](orcaslicer/README.md) (in inglese).
+
+## Taglia un modello e riavvitalo
+
+Un modello è troppo alto per la stampante, o si stampa meglio in due pezzi? Carica il suo STL nella scheda **Giunto**: nut-mate lo taglia in due, con un perno filettato sulla metà sotto e il suo foro in quella sopra. Un piano arancione mostra dove passa il taglio. Lo sposti tu, oppure premi un pulsante e nut-mate trova la vite e il punto migliori. Stampi le due metà e le avviti: tornano allineate, senza colla.
+
+| Scegli dove tagliare | Controlla le due metà |
+|---|---|
+| ![La scheda Giunto con una torre e il piano arancione che mostra il taglio](docs/giunto-taglio.png) | ![La stessa torre divisa in due, con il perno filettato tra le metà](docs/giunto-diviso.png) |
+
+Scarichi un solo STL o 3MF con le due metà già girate nel verso giusto. Stampa con almeno 4 pareti; il filetto non ha bisogno di supporti. Il modello resta sul tuo computer.
 
 ## Cosa fa
 
@@ -18,6 +28,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 - **Cuscinetti**: classici e a rulli, stampati già montati, e boccole lisce. Misure dal 623 al 6806, oppure le tue.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
 - **Viti in due metà**: divise per il lungo e stampate sdraiate, così gli strati corrono lungo la vite ed è più difficile spezzarla. Due metà da incollare, oppure una **vite pieghevole** che esce in un pezzo solo: la chiudi e il dado la tiene insieme.
+- **Giunti a vite**: tagli un STL in due e riavviti le metà. Senza un modello, la stessa scheda ti dà il perno e la forma del foro in due file, da usare nello slicer o nel CAD.
 - **Kit**: vite, dado e rondella in un solo file.
 - **Tre formati**: STL e 3MF per gli slicer, STEP per i CAD. Lo STEP contiene superfici vere (piani, cilindri, fianchi elicoidali) invece di triangoli, quindi si può misurare e modificare.
 - **Avvisi** quando il passo è troppo fine o il filetto fa poca presa.
@@ -97,7 +108,7 @@ V-M8-L30-CIL-BRU-F4-S
 
 | Impostazione | Sigle |
 |---|---|
-| Pezzo | `V` vite · `T` vite, scheda Testa aperta · `D` dado · `R` rondella · `C` cuscinetto |
+| Pezzo | `V` vite · `T` vite, scheda Testa aperta · `D` dado · `R` rondella · `C` cuscinetto · `G` giunto |
 | Testa | `ESA` esagonale · `CIL` cilindrica · `BOM` bombata · `SVA` svasata · `GRA` grano · `BAR` barra filettata |
 | Impronta | `BRU` brugola · `TRX` Torx · `CRO` croce · `TAG` taglio · `NOI` nessuna |
 | Cuscinetto | `CLA` classico · `RUL` a rulli · `BOC` boccola liscia |
@@ -117,6 +128,7 @@ In fondo si aggiunge solo ciò che è diverso dalla norma: una sigla seguita dal
 | Rondella | `rf` foro · `re` diametro esterno · `rs` spessore |
 | Misura cuscinetto | `608` a norma · `9x24x7` la tua: foro × diametro esterno × larghezza |
 | Cuscinetto | `gr` gioco tra le parti · `gf` gioco foro · `me` maggiorazione esterna · `dr` diametro rulli · `nr` numero di rulli |
+| Giunto | `sp` sporgenza del perno · `in` parte dentro il modello |
 | Stampa | `gi` gioco filetto · `q` qualità mesh, `q48` o `q96` |
 
 | Esempio | Pezzo |
@@ -124,10 +136,11 @@ In fondo si aggiunge solo ciò che è diverso dalla norma: una sigla seguita dal
 | `V-M8-L40-CIL-BRU-F4-A-fil20-gi0.3` | vite M8 × 40 a testa cilindrica, 20 mm di filetto, gioco 0,3 mm |
 | `V-M8-L30-ESA-NOI-F4-S-KD-PG` | vite M8 × 30 pieghevole con il suo dado |
 | `D-M8-L30-ESA-NOI-F4-S-hd7` | dado M8 alto 7 mm |
+| `G-M10-L30-CIL-BRU-F4-S-sp15` | giunto M10 con il perno che sporge di 15 mm |
 | `C-608-RUL-F4-S` | cuscinetto 608 a rulli |
 | `C-8x12x10-BOC-F4-S` | boccola liscia per un albero da 8 mm |
 
-Il seed di un dado o di una rondella porta con sé anche lunghezza, testa e impronta della vite. Quello di un cuscinetto è più corto: misura, tipo, profilo e modalità. Dalla 1.3.0 il profilo `F4` usa un gioco dei filetti di 0,25 mm: aggiungi `gi0.3` per abbinarti a viti e dadi fatti con una versione precedente.
+Il seed di un dado, di una rondella o di un giunto porta con sé anche lunghezza, testa e impronta della vite. Quello di un giunto contiene la misura della vite, non il tuo modello né il punto del taglio. Quello di un cuscinetto è più corto: misura, tipo, profilo e modalità. Dalla 1.3.0 il profilo `F4` usa un gioco dei filetti di 0,25 mm: aggiungi `gi0.3` per abbinarti a viti e dadi fatti con una versione precedente.
 
 Per caricare un seed, incollalo nella sezione "Importa / esporta".
 
@@ -138,9 +151,10 @@ Per caricare un seed, incollalo nella sezione "Importa / esporta".
 | `index.html` | interfaccia, anteprima 3D e seed |
 | `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | testi in inglese, francese, spagnolo e tedesco. Se trovi una traduzione da migliorare, dimmelo o correggila lì |
 | `gen.js` | tabelle delle misure e geometria, senza dipendenze |
+| `cut.js` | taglia in due un modello STL e unisce perno e foro alle metà, senza dipendenze |
 | `export.js` | esportazione 3MF e STEP, senza dipendenze |
 | `orcaslicer/` | presentazione del plugin per OrcaSlicer, con le sue immagini |
-| `tests/` | controlli su mesh, esportazioni, traduzioni e pagina (apri `tests/page.html` da un server locale) |
+| `tests/` | controlli su mesh, tagli, esportazioni, traduzioni e pagina (apri `tests/page.html` da un server locale) |
 | `vendor/` | three.js e caratteri, inclusi nel progetto |
 
 `gen.js` si può usare anche da solo, nel browser (`Gen`) o in Node:
@@ -168,17 +182,18 @@ npm test
 
 ## Limiti
 
+- I giunti vogliono un modello STL e il taglio è sempre piano e orizzontale, con il perno sulla metà sotto. Per tagliare in un'altra direzione, gira prima il modello e salvalo di nuovo. Se la superficie del modello ha dei buchi compare un avviso: controlla l'anteprima dello slicer prima di stampare.
 - I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima il [piatto di prova](#prima-prova-la-tua-stampante).
 - I cuscinetti sono per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.
-- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M5, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà e due viti M8 pieghevoli (testa esagonale e cilindrica). Il nuovo gioco dei filetti da 0,25 mm è stampato su M5 e M8; gli altri filetti li ho stampati a 0,3 mm. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
+- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M5, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà, due viti M8 pieghevoli (testa esagonale e cilindrica) e giunti M8, M10 e M12. Il nuovo gioco dei filetti da 0,25 mm è stampato su M5, M8 e sui giunti; gli altri filetti li ho stampati a 0,3 mm. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
 - Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
 - Le metà da incollare hanno, da circa M6 in su, i fori per spinotti di filamento da 1,75 mm, che tengono allineate le metà. Le viti pieghevoli non vogliono colla, ma le tiene chiuse solo il dado o un foro filettato. Se lo slicer mette la cucitura nello spazio tra le due teste, bloccala lì con il pennello delle cuciture, così le metà non si attaccano. Lo STEP contiene sempre la vite intera.
-- Lo STEP richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
+- Lo STEP non c'è per un modello tagliato in due. Per gli altri pezzi richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
 - I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.
 
 ## Privacy
 
-nut-mate non raccoglie dati e non usa cookie. Tutto avviene nel browser, dove restano salvati solo la lingua, il formato del file e la scelta tra Standard e Avanzata.
+nut-mate non raccoglie dati e non usa cookie. Tutto avviene nel browser e un modello che carichi non lascia mai il tuo computer. Nel browser restano salvati solo la lingua, il formato del file e la scelta tra Standard e Avanzata.
 
 ## Licenza
 

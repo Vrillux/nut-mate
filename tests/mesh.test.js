@@ -49,6 +49,32 @@ for (const [sys, S] of SYSTEMS) for (const row of S.rows) {
     }
 }
 
+// giunto a vite: pezzi chiusi, il perno entra nel foro e, strette fino in fondo, le due metà tornano allineate
+const profile = g => { // punti [z, raggio] all'angolo 0
+  const q = [];
+  for (let i = 0; i < g.pos.length; i += 3) if (Math.abs(g.pos[i + 1]) < 1e-4 && g.pos[i] > 0.01) q.push([g.pos[i + 2], g.pos[i]]);
+  return q.sort((a, b) => a[0] - b[0]);
+};
+const radius = (q, z) => {
+  let a = 0, b = q.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (q[m][0] <= z) a = m; else b = m; }
+  const [z0, r0] = q[a], [z1, r1] = q[b];
+  return z1 - z0 < 1e-9 ? Math.min(r0, r1) : r0 + (r1 - r0) * (z - z0) / (z1 - z0);
+};
+for (const [sys, S] of SYSTEMS) for (const row of S.rows) for (const [g, nozzle] of [[0, 0], [0.1, 0], [0.2, 0.2], [0.25, 0.4], [0.4, 0.6], [0.5, 0.8]]) for (const lh of [false, true]) {
+  const p = { ...row, N: 48, form: S.form, starts: row.starts || 1, g, nozzle, lh, jl: Math.max(5, Math.ceil(4.5 * row.P), Math.round(1.2 * row.d)), je: Math.max(3, Math.round(0.7 * row.d)) };
+  const name = `${sys} ${row.name} giunto, gioco ${g}${lh ? ' LH' : ''}`, G = Gen.jointGeo(p);
+  check(name + ' perno', () => Gen.bolt(Gen.jointStud(p)));
+  check(name + ' foro', () => Gen.joint(p));
+  if (G.h - 2 * G.cr - Gen.nutTrunc(p) < 0.1 * p.P) continue; // il filetto non fa presa: la pagina avvisa
+  const stud = profile(Gen.bolt(Gen.jointStud(p))), hole = profile(Gen.joint(p));
+  // spazio minimo se la metà con il foro è alzata di s rispetto al contatto (s < 0: come se il filetto spingesse oltre)
+  const room = s => { let m = 9; for (let z = p.P; z < p.jl - 1.2 * p.P; z += p.P / 60) m = Math.min(m, radius(hole, z - s) - radius(stud, z + p.je)); return m; };
+  const lim = 0.02 * p.P * p.starts; // 0,02 giri: 7 gradi
+  if (room(0) < -0.003) errors.push(`${name}: il perno tocca il foro (${room(0).toFixed(3)} mm)`);
+  if (room(lim) > -0.001) errors.push(`${name}: le due metà si stringono oltre l'allineamento`);
+}
+
 // il fondo dell'impronta si regge da solo in stampa: quasi niente soffitto piatto sospeso, tranne croce e taglio che sono ponti stretti (sotto gli 8 mm² della brugola di una M5 senza cono)
 for (const [sys, S] of SYSTEMS) for (const row of S.rows.filter(r => r.d >= 5)) for (const head of ['cyl', 'button', 'csk', 'set']) for (const drive of ['hex', 'torx']) {
   const L = row.d * 2.5, p = { ...row, N: 48, form: S.form, starts: row.starts || 1, g: 0.3, nozzle: 0.4, L, b: L, head, drive, ...Gen.headDefaults(row, head, drive, 0.3, S.form) };

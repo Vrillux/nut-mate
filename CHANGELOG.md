@@ -2,6 +2,20 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 1.4.0
+
+Cut a model in two and screw it back together.
+
+### New
+
+- **Joint tab**: load an STL and nut-mate cuts it in two, with a threaded stud on the lower half and the matching hole in the upper one. You download one STL or 3MF with both halves already turned the right way.
+- **Cut preview**: an orange plane shows where the cut goes, with the outline of the cut and the place of the screw. It turns red when the screw does not fit. The Whole and Split buttons show the model before and after.
+- **Best screw and spot**: one button picks the largest screw that leaves enough wall around the hole, and puts it where there is the most material. If nothing fits at that height, it moves the cut to the nearest height that works.
+- **Without a model**: the same tab gives you the stud and the hole shape as two files, in STL, 3MF or STEP, to use in your slicer or CAD.
+- **Seed**: joints have their own tag, `G`. The code holds the screw size, not the model.
+
+The model is read in your browser and is not sent anywhere. M8, M10 and M12 joints were tested in print with a 0.4 mm nozzle and 4 walls. All the new texts are in the five languages, and existing seed codes give the same parts as before.
+
 ## 1.3.0
 
 Threads that grip better, cleaner sockets, much lighter files and a round of fixes.

@@ -2,13 +2,23 @@
 
 **English** · [Italiano](README.it.md)
 
-Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Choose a size, check the part and download it as STL, 3MF or STEP. It runs in the browser, with nothing to install, in English, Italian, French, Spanish and German.
+Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Choose a size, check the part and download it as STL, 3MF or STEP. It can also cut a model of yours in two and add a screw joint. It runs in the browser, with nothing to install, in English, Italian, French, Spanish and German.
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
-**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.3.0](CHANGELOG.md)
+**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.4.0](CHANGELOG.md)
 
 **Also an OrcaSlicer plugin**: nut-mate opens in its own tab inside the slicer and adds the part to the plate. [See the plugin and how to install it](orcaslicer/README.md).
+
+## Cut a model, screw it back together
+
+Is a model too tall for your printer, or easier to print in two pieces? Load its STL in the **Joint** tab and nut-mate cuts it in two, with a threaded stud on the lower half and the matching hole in the upper one. An orange plane shows where the cut goes. You can move it yourself, or press one button to find the best screw and the best spot. Print the two halves and screw them together: they line up again, without glue.
+
+| Choose where to cut | Check the two halves |
+|---|---|
+| ![The Joint tab with a tower and the orange plane that shows the cut](docs/joint-cut.png) | ![The same tower split in two, with the threaded stud between the halves](docs/joint-split.png) |
+
+You get a single STL or 3MF with both halves already turned the right way. Print with at least 4 walls; the thread needs no supports. The model stays on your computer.
 
 ## What it does
 
@@ -18,6 +28,7 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 - **Bearings**: classic and roller, printed already assembled, plus plain bushings. Sizes from 623 to 6806, or your own.
 - **Print profiles**: 0.2 / 0.4 / 0.6 / 0.8 mm nozzles and resin, each with its own clearance. With FDM profiles the nut shape adapts to printing too.
 - **Screws in two halves**: split lengthwise and printed lying flat, so the layers run along the screw and it is harder to snap. Two halves to glue, or a **foldable screw** that prints as one piece: fold it shut and the nut holds it closed.
+- **Screw joints**: cut an STL in two and screw the halves back together. Without a model, the same tab gives you the stud and the hole shape as two files, to use in your slicer or CAD.
 - **Kits**: screw, nut and washer in a single file.
 - **Three formats**: STL and 3MF for slicers, STEP for CAD. STEP files contain real surfaces (planes, cylinders, helical flanks) instead of triangles, so you can measure and edit them.
 - **Warnings** when the pitch is too fine or the thread barely engages.
@@ -97,7 +108,7 @@ V-M8-L30-CIL-BRU-F4-S
 
 | Setting | Tags |
 |---|---|
-| Part | `V` screw · `T` screw, Head tab open · `D` nut · `R` washer · `C` bearing |
+| Part | `V` screw · `T` screw, Head tab open · `D` nut · `R` washer · `C` bearing · `G` joint |
 | Head | `ESA` hex · `CIL` cylinder · `BOM` button · `SVA` countersunk · `GRA` set screw · `BAR` threaded rod |
 | Drive | `BRU` hex socket · `TRX` Torx · `CRO` Phillips · `TAG` slot · `NOI` none |
 | Bearing | `CLA` classic · `RUL` roller · `BOC` plain bushing |
@@ -117,6 +128,7 @@ Only what differs from the standard is added, at the end, as a tag followed by a
 | Washer | `rf` hole · `re` outer diameter · `rs` thickness |
 | Bearing size | `608` standard · `9x24x7` your own hole × outer diameter × width |
 | Bearing | `gr` running clearance · `gf` bore clearance · `me` outer oversize · `dr` roller diameter · `nr` number of rollers |
+| Joint | `sp` how far the stud sticks out · `in` part inside the model |
 | Print | `gi` thread clearance · `q` mesh quality, `q48` or `q96` |
 
 | Example | Part |
@@ -124,10 +136,11 @@ Only what differs from the standard is added, at the end, as a tag followed by a
 | `V-M8-L40-CIL-BRU-F4-A-fil20-gi0.3` | M8 × 40 cylinder head screw, 20 mm of thread, 0.3 mm clearance |
 | `V-M8-L30-ESA-NOI-F4-S-KD-PG` | M8 × 30 foldable screw with its nut |
 | `D-M8-L30-ESA-NOI-F4-S-hd7` | M8 nut, 7 mm high |
+| `G-M10-L30-CIL-BRU-F4-S-sp15` | M10 joint, stud sticking out by 15 mm |
 | `C-608-RUL-F4-S` | 608 roller bearing |
 | `C-8x12x10-BOC-F4-S` | plain bushing for an 8 mm shaft |
 
-A nut or washer seed also carries the length, head and drive of the screw. A bearing seed is shorter: size, type, profile and mode. From 1.3.0 the `F4` profile uses a 0.25 mm thread clearance: add `gi0.3` to match screws and nuts made with an earlier version.
+A nut, washer or joint seed also carries the length, head and drive of the screw. A joint seed holds the screw size, not your model or where it is cut. A bearing seed is shorter: size, type, profile and mode. From 1.3.0 the `F4` profile uses a 0.25 mm thread clearance: add `gi0.3` to match screws and nuts made with an earlier version.
 
 To load a seed, paste it in the "Import / export" section.
 
@@ -138,9 +151,10 @@ To load a seed, paste it in the "Import / export" section.
 | `index.html` | interface, 3D preview and seed |
 | `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | English, French, Spanish and German texts. Spotted a clumsy translation? Tell me or fix it there |
 | `gen.js` | size tables and geometry, no dependencies |
+| `cut.js` | cuts an STL model in two and joins the stud and the hole to the halves, no dependencies |
 | `export.js` | 3MF and STEP export, no dependencies |
 | `orcaslicer/` | presentation of the OrcaSlicer plugin, with its images |
-| `tests/` | mesh, export, translation and page checks (open `tests/page.html` from a local server) |
+| `tests/` | mesh, cut, export, translation and page checks (open `tests/page.html` from a local server) |
 | `vendor/` | three.js and fonts, included in the project |
 
 Code comments are in Italian. `gen.js` also works on its own, in the browser (`Gen`) or in Node:
@@ -168,17 +182,18 @@ npm test
 
 ## Limits
 
+- Joints need an STL model, and the cut is always flat and horizontal, with the stud on the lower half. To cut in another direction, turn the model first and save it again. If the surface of the model has holes, you get a warning: check the slicer preview before printing.
 - Profile clearances are starting values: they vary with printer and material. Print the [test plate](#test-your-printer-first) first.
 - Bearings are for slow rotation and light loads, not for motors or safety parts.
-- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic, M4, M5, M6, M8 and TR8 screws with their nuts, an M8 screw in two halves and two foldable M8 screws (hex and cylinder head). The new 0.25 mm thread clearance has been printed on M5 and M8; the other threads were printed at 0.3 mm. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
+- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic, M4, M5, M6, M8 and TR8 screws with their nuts, an M8 screw in two halves, two foldable M8 screws (hex and cylinder head) and M8, M10 and M12 joints. The new 0.25 mm thread clearance has been printed on M5, M8 and the joints; the other threads were printed at 0.3 mm. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
 - Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws.
 - Glued halves have holes from about M6 up for 1.75 mm filament pins that keep the halves aligned. Foldable screws need no glue, but only the nut or a threaded hole keeps them closed. If your slicer puts the seam in the gap between the two heads, block it there with seam painting, so the halves don't stick together. STEP files always contain the whole screw.
-- STEP needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.
+- STEP is not available for a model cut in two. For the other parts it needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.
 - Printed parts do not replace metal fasteners where there are loads or safety risks.
 
 ## Privacy
 
-nut-mate collects no data and uses no cookies. Everything happens in your browser, which stores only the language, the file format and the choice between Standard and Advanced.
+nut-mate collects no data and uses no cookies. Everything happens in your browser, and a model you load never leaves your computer. The browser stores only the language, the file format and the choice between Standard and Advanced.
 
 ## License
 

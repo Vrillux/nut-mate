@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 1.4.0
+
+Taglia un modello in due e riavvitalo.
+
+### Nuovo
+
+- **Scheda Giunto**: carichi un STL e nut-mate lo taglia in due, con un perno filettato sulla metà sotto e il suo foro in quella sopra. Scarichi un solo STL o 3MF con le due metà già girate nel verso giusto.
+- **Anteprima del taglio**: un piano arancione mostra dove passa il taglio, con il contorno e il posto della vite. Diventa rosso quando la vite non ci sta. I pulsanti Intero e Diviso mostrano il modello prima e dopo.
+- **Vite e punto migliori**: un pulsante sceglie la vite più grande che lascia abbastanza parete attorno al foro e la mette dove c'è più materiale. Se a quell'altezza non ci sta niente, sposta il taglio all'altezza più vicina che va bene.
+- **Senza un modello**: la stessa scheda ti dà il perno e la forma del foro in due file, in STL, 3MF o STEP, da usare nello slicer o nel CAD.
+- **Seed**: i giunti hanno la loro sigla, `G`. Il codice contiene la misura della vite, non il modello.
+
+Il modello viene letto nel browser e non viene inviato da nessuna parte. I giunti M8, M10 e M12 sono stati provati in stampa con ugello da 0,4 mm e 4 pareti. Tutti i testi nuovi sono nelle cinque lingue e i seed esistenti danno gli stessi pezzi di prima.
+
 ## 1.3.0
 
 Filetti che tengono di più, impronte più pulite, file molto più leggeri e una serie di correzioni.
