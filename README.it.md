@@ -8,6 +8,8 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 
 **[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.3.0](CHANGELOG.it.md)
 
+**C'è anche il plugin per OrcaSlicer**: nut-mate si apre in una sua scheda dentro lo slicer e aggiunge il pezzo al piatto. [Scopri il plugin e come installarlo](orcaslicer/README.md) (in inglese).
+
 ## Cosa fa
 
 - **Filetti con elica vera**: metrici ISO (M2–M30), UNC e UNF (da #4 a 1"), trapezoidali (TR8–TR40). Anche sinistrorsi e a più principi.
@@ -137,6 +139,7 @@ Per caricare un seed, incollalo nella sezione "Importa / esporta".
 | `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | testi in inglese, francese, spagnolo e tedesco. Se trovi una traduzione da migliorare, dimmelo o correggila lì |
 | `gen.js` | tabelle delle misure e geometria, senza dipendenze |
 | `export.js` | esportazione 3MF e STEP, senza dipendenze |
+| `orcaslicer/` | presentazione del plugin per OrcaSlicer, con le sue immagini |
 | `tests/` | controlli su mesh, esportazioni, traduzioni e pagina (apri `tests/page.html` da un server locale) |
 | `vendor/` | three.js e caratteri, inclusi nel progetto |
 

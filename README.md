@@ -8,6 +8,8 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 
 **[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.3.0](CHANGELOG.md)
 
+**Also an OrcaSlicer plugin**: nut-mate opens in its own tab inside the slicer and adds the part to the plate. [See the plugin and how to install it](orcaslicer/README.md).
+
 ## What it does
 
 - **True helical threads**: ISO metric (M2–M30), UNC and UNF (#4 to 1"), trapezoidal (TR8–TR40). Left-handed and multi-start too.
@@ -137,6 +139,7 @@ To load a seed, paste it in the "Import / export" section.
 | `i18n.js`, `i18n.fr.js`, `i18n.es.js`, `i18n.de.js` | English, French, Spanish and German texts. Spotted a clumsy translation? Tell me or fix it there |
 | `gen.js` | size tables and geometry, no dependencies |
 | `export.js` | 3MF and STEP export, no dependencies |
+| `orcaslicer/` | presentation of the OrcaSlicer plugin, with its images |
 | `tests/` | mesh, export, translation and page checks (open `tests/page.html` from a local server) |
 | `vendor/` | three.js and fonts, included in the project |
 
