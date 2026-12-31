@@ -2,6 +2,17 @@
 
 **English** · [Italiano](CHANGELOG.it.md)
 
+## 1.4.1
+
+Robertson drive.
+
+### New
+
+- **Robertson**: the square drive joins hex socket, Torx, Phillips and slot, on every head with a socket and on set screws. Sizes go from #00 to #4, and nut-mate picks the one normally used for your screw: #2 for M5, #3 for M6, #4 for M8. In Advanced mode you can choose another size or type the side of the square.
+- **Seed**: the new tag is `ROB`, for example `V-M5-L20-SVA-ROB-F4-S`.
+
+The socket has the same clearance and the same cone-shaped bottom as the hex one. It is checked by the tests but not printed yet: if you have a Robertson screwdriver, tell me how it fits. Existing seed codes give the same parts as before.
+
 ## 1.4.0
 
 Cut a model in two and screw it back together.

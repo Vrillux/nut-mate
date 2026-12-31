@@ -345,6 +345,7 @@ header{position:relative}
       <select id="drive">
         <option value="hex">Brugola</option>
         <option value="torx">Torx</option>
+        <option value="square">Robertson</option>
         <option value="cross">Croce</option>
         <option value="slot">Taglio</option>
         <option value="none">Nessuna</option>
@@ -551,13 +552,15 @@ header{position:relative}
   const DRIVES = {
     hex: ['Chiave (mm)|brugola', '', x => x.id.includes('"') ? t('Brugola {0} ({1} mm)', x.id, fmt(x.ds)) : t('Brugola {0} mm', fmt(x.ds))],
     torx: ['Diametro esterno A (mm)', 'Diametro interno B (mm)', x => `${x.id} · A ${fmt(x.ds)} · B ${fmt(x.ds2)}`],
+    square: ['Lato del quadrato (mm)', '', x => `#${x.id} · ${fmt(x.ds)} mm`],
     cross: ['Apertura (mm)', 'Larghezza braccio (mm)', x => t('{0} · apertura {1}', x.id, fmt(x.ds))],
     slot: ['Larghezza (mm)', 'Lunghezza (mm)', x => t('Lama {0} mm', fmt(x.ds))],
     none: ['', '', () => '']
   };
+  const ONE = new Set(['hex', 'square']); // impronte con una misura sola
   const toolName = p => {
-    if (p.tool === 'custom') return { hex: t('brugola {0}', fmt(p.ds)), torx: 'Torx', cross: t('croce'), slot: t('taglio {0}', fmt(p.ds)) }[p.drive];
-    return { hex: t('brugola {0}', p.tool), torx: `Torx ${p.tool}`, cross: t('croce {0}', p.tool), slot: t('taglio {0}', fmt(+p.tool)) }[p.drive];
+    if (p.tool === 'custom') return { hex: t('brugola {0}', fmt(p.ds)), torx: 'Torx', square: 'Robertson', cross: t('croce'), slot: t('taglio {0}', fmt(p.ds)) }[p.drive];
+    return { hex: t('brugola {0}', p.tool), torx: `Torx ${p.tool}`, square: `Robertson #${p.tool}`, cross: t('croce {0}', p.tool), slot: t('taglio {0}', fmt(+p.tool)) }[p.drive];
   };
 
   // --- tabella ISO e compilazione automatica ---
@@ -635,7 +638,7 @@ header{position:relative}
   }
   // il menu dell'utensile segue le misure scritte a mano
   function syncTool() {
-    const x = (Gen.TOOLS[$('drive').value] || []).find(x => x.ds === num('ds') && ($('drive').value === 'hex' || toolB(x) === num('ds2')));
+    const x = (Gen.TOOLS[$('drive').value] || []).find(x => x.ds === num('ds') && (ONE.has($('drive').value) || toolB(x) === num('ds2')));
     $('tool').value = x ? x.id : 'custom';
   }
   function fillAll() {
@@ -708,7 +711,7 @@ header{position:relative}
     if (type === 'head') {
       on.add('head-' + head);
       if (hasDrive) on.add('drive');
-      if (hasDrive && drive !== 'hex') on.add('drive2');
+      if (hasDrive && !ONE.has(drive)) on.add('drive2');
     }
     if (type === 'bolt' && !headless) on.add('bolt-partial');
     if (type === 'bearing') on.add($('bt').value);
@@ -990,7 +993,7 @@ header{position:relative}
     }
     const bolt = p.part === 'bolt', nut = p.part === 'nut' || p.kitNut, wash = p.part === 'washer' || p.kitWasher, dr = bolt && p.head !== 'hex' && p.drive !== 'none';
     const lim = limits(['d', 'g'].concat(p.part === 'washer' ? [] : ['P', 'starts'], bolt ? ['L'] : [], bolt && !p.headless && !Object.is(num('b'), S.autoB) ? ['b'] : [],
-      !bolt || p.headless ? [] : p.head === 'hex' ? ['s', 'k'] : ['dk', 'k'], dr ? ['dt'] : [], dr && !isStd('ds', 'ds2') ? (p.drive === 'hex' ? ['ds'] : ['ds', 'ds2']) : [], nut ? ['ns', 'm'] : [], p.part === 'joint' ? S.model ? ['jl', 'jz', 'jx', 'jy'] : ['jl', 'je'] : [], wash ? ['w1', 'w2', 'wh'] : []));
+      !bolt || p.headless ? [] : p.head === 'hex' ? ['s', 'k'] : ['dk', 'k'], dr ? ['dt'] : [], dr && !isStd('ds', 'ds2') ? (ONE.has(p.drive) ? ['ds'] : ['ds', 'ds2']) : [], nut ? ['ns', 'm'] : [], p.part === 'joint' ? S.model ? ['jl', 'jz', 'jx', 'jy'] : ['jl', 'je'] : [], wash ? ['w1', 'w2', 'wh'] : []));
     // avvisi per la stampa (non bloccano il download)
     const minP = PROF()?.minP ?? (p.g >= 0.2 ? 0.7 : 0);
     const grip = (p.form === 'tr' ? 0.5 : 0.5413) * p.P - 2 * Gen.threadGap(p).cr - (p.part === 'nut' || p.part === 'joint' || p.kitNut ? Gen.nutTrunc(p) : 0); // profondità di presa rimasta tra vite e dado
@@ -1513,7 +1516,7 @@ header{position:relative}
     tab: { bolt: 'V', head: 'T', nut: 'D', washer: 'R', bearing: 'C', joint: 'G' },
     bear: { classic: 'CLA', roller: 'RUL', bush: 'BOC' },
     head: { hex: 'ESA', cyl: 'CIL', button: 'BOM', csk: 'SVA', set: 'GRA', rod: 'BAR' },
-    drive: { hex: 'BRU', torx: 'TRX', cross: 'CRO', slot: 'TAG', none: 'NOI' },
+    drive: { hex: 'BRU', torx: 'TRX', square: 'ROB', cross: 'CRO', slot: 'TAG', none: 'NOI' },
     prof: { fdm2: 'F2', fdm4: 'F4', fdm6: 'F6', fdm8: 'F8', resin: 'RES', none: 'NOM', custom: 'PER' },
     mode: { 0: 'S', 1: 'A' },
     flag: { lh: 'SX', full: 'TF', kitNut: 'KD', kitWasher: 'KR', split: 'DM' } // DM diventa PG se la vite è pieghevole
@@ -1721,7 +1724,7 @@ header{position:relative}
     kitNut: () => t('Aggiunge allo stesso file un dado della stessa misura, affiancato alla vite. Le sue misure sono nella scheda Dado.'),
     kitWasher: () => t('Aggiunge allo stesso file una rondella adatta alla vite. Le sue misure sono nella scheda Rondella.'),
     head: () => t('La forma della testa. Esagonale si stringe con la chiave, cilindrica e bombata sporgono, svasata resta a filo. Grano e barra non hanno testa.'),
-    drive: () => t('L\'incavo in cui entra l\'utensile: brugola, Torx, croce o taglio.'),
+    drive: () => t('L\'incavo in cui entra l\'utensile: brugola, Torx, Robertson (quadrata), croce o taglio.'),
     s: () => t('La distanza tra due facce opposte della testa: è la misura della chiave da usare.'),
     dk: () => t('Quanto è larga la testa. Più è larga, meglio distribuisce la pressione sul pezzo.'),
     k: () => t('Quanto è alta la testa. Se la abbassi, controlla che ci stia ancora l\'impronta.'),
@@ -1729,6 +1732,7 @@ header{position:relative}
     ds: () => ({
       hex: () => t('La misura della brugola, cioè la distanza tra due facce opposte. Il gioco di stampa si aggiunge da solo.'),
       torx: () => t('La distanza tra due punte opposte della stella.'),
+      square: () => t('Il lato del quadrato. Il gioco di stampa si aggiunge da solo.'),
       cross: () => t('Quanto è larga la croce, da un\'estremità all\'altra.'),
       slot: () => t('Lo spessore del taglio: deve corrispondere alla lama del cacciavite.')
     }[$('drive').value] || (() => ''))(),

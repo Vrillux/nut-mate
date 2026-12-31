@@ -370,6 +370,7 @@
       walls.push({ f, n: [(p[1] - q[1]) / l, (q[0] - p[0]) / l] });
     });
     if (drive === 'hex') polygon(c => { const r = (ds / 2 + c) / Math.cos(Math.PI / 6); return [0, 1, 2, 3, 4, 5].map(i => [r * Math.cos(i * Math.PI / 3), r * Math.sin(i * Math.PI / 3)]); });
+    if (drive === 'square') polygon(c => { const a = ds / 2 + c; return [[a, -a], [a, a], [-a, a], [-a, -a]]; });
     if (drive === 'slot') polygon(c => { const x = ds2 / 2 + c, y = ds / 2 + c; return [[x, -y], [x, y], [-x, y], [-x, -y]]; });
     if (drive === 'cross') polygon(c => { const x = ds / 2 + c, y = ds2 / 2 + c; return [[x, -y], [x, y], [y, y], [y, x], [-y, x], [-y, y], [-x, y], [-x, -y], [-y, -y], [-y, -x], [y, -x], [y, -y]]; });
     if (drive === 'torx') {

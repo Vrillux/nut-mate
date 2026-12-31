@@ -150,11 +150,13 @@
     return { dk, k, ds, ds2, dt, tool };
   }
 
-  // Utensile indicato dalle norme per ogni diametro (ISO 14579/14583/14581 Torx, ISO 7045/7046 croce, ISO 1207/2009 taglio)
+  // Utensile indicato dalle norme per ogni diametro (ISO 14579/14583/14581 Torx, ISO 7045/7046 croce, ISO 1207/2009 taglio).
+  // Robertson: il numero usato sulle viti in pollici di diametro vicino (n. 4 → #0, n. 6 → #1, n. 8 e 10 → #2, 1/4" → #3, 5/16" → #4)
   const PREF = {
     torxCyl: { 2: 'T6', 2.5: 'T8', 3: 'T10', 4: 'T20', 5: 'T25', 6: 'T30', 8: 'T45', 10: 'T50', 12: 'T55' },
     torx: { 2: 'T6', 2.5: 'T8', 3: 'T10', 4: 'T20', 5: 'T25', 6: 'T30', 8: 'T40', 10: 'T50', 12: 'T55' },
     cross: { 2: 'PH0', 2.5: 'PH1', 3: 'PH1', 4: 'PH2', 5: 'PH2', 6: 'PH3', 8: 'PH4', 10: 'PH4' },
+    square: { 2: '00', 2.5: '0', 3: '0', 3.2: '1', 3.5: '1', 4: '2', 5: '2', 5.5: '3', 6: '3', 8: '4' },
     slot: { 2: '0.5', 2.5: '0.6', 3: '0.8', 4: '1.2', 5: '1.2', 6: '1.6', 8: '2', 10: '2.5', 12: '3' },
     slotSet: { 2: '0.4', 3: '0.4', 4: '0.6', 5: '0.8', 6: '1', 8: '1.2', 10: '1.6', 12: '2', 16: '2.5', 20: '3' } // grano con taglio, ISO 4766
   };
@@ -167,6 +169,7 @@
   // Misure standard degli utensili.
   // brugola: chiave (ISO 2936) · Torx: A esterno, B interno (ISO 10664)
   // croce Phillips (semplificata): apertura, larghezza braccio · taglio: spessore lama
+  // Robertson: lato del quadrato, il massimo della tolleranza (0,050 · 0,071 · 0,091 · 0,1126 · 0,133 · 0,191 pollici); fianchi dritti, senza la leggera conicità
   const TOOLS = {
     hex: [0.7, 0.9, 1.3, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 14, 17, 19, 22, 24, 27].map(v => ({ id: String(v), ds: v, ds2: 0 }))
       .concat([['1/16"', 1.5875], ['5/64"', 1.984], ['3/32"', 2.381], ['7/64"', 2.778], ['1/8"', 3.175], ['9/64"', 3.572],
@@ -178,6 +181,7 @@
       ['T45', 7.93, 5.64], ['T50', 8.95, 6.45], ['T55', 11.35, 8.05]].map(([id, ds, ds2]) => ({ id, ds, ds2 })),
     cross: [['PH0', 1.9, 0.6], ['PH1', 3.1, 0.9], ['PH2', 4.7, 1.3], ['PH3', 6.8, 1.8], ['PH4', 9, 2.4]]
       .map(([id, ds, ds2]) => ({ id, ds, ds2 })),
+    square: [['00', 1.27], ['0', 1.8], ['1', 2.31], ['2', 2.86], ['3', 3.38], ['4', 4.85]].map(([id, ds]) => ({ id, ds, ds2: 0 })),
     slot: [0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.6, 2, 2.5, 3].map(v => ({ id: String(v), ds: v, ds2: 0 }))
   };
 
@@ -334,7 +338,7 @@
   function driveRoof(p) {
     const none = { h: 0, s: 1 }, set = p.head === 'set', c = (p.g || 0) / 2;
     if (p.flat || !(p.nozzle > 0) || !p.drive || p.drive === 'none' || p.head === 'hex' || p.head === 'rod') return none;
-    const w = p.drive === 'hex' || p.drive === 'slot' ? p.ds : p.drive === 'torx' ? (p.ds2 > 0 ? p.ds2 : 0.72 * p.ds) : p.ds2 > 0 ? p.ds2 : 0.2 * p.ds;
+    const w = p.drive === 'hex' || p.drive === 'square' || p.drive === 'slot' ? p.ds : p.drive === 'torx' ? (p.ds2 > 0 ? p.ds2 : 0.72 * p.ds) : p.ds2 > 0 ? p.ds2 : 0.2 * p.ds;
     const half = w / 2 + c, top = set || p.head === 'csk' ? p.L : p.k + p.L; // half: distanza dall'asse dei lati più vicini
     let h = Math.min(half - p.nozzle, top - 1 - p.dt);
     if (!set) { // sotto la testa il cono non deve svuotare il gambo
@@ -379,6 +383,7 @@
       return { f: t => { const c = Math.cos(6 * t); return ri + (ro - ri) * (1 + Math.sign(c) * Math.sqrt(Math.abs(c))) / 2; }, corners: [], rmax: ro };
     }
     const rect = (hw, hl) => t => Math.min(hw / Math.abs(Math.sin(t) || 1e-12), hl / Math.abs(Math.cos(t) || 1e-12));
+    if (drive === 'square') return { f: rect(ds / 2, ds / 2), corners: [1, 3, 5, 7].map(i => i * Math.PI / 4), rmax: ds / Math.SQRT2 };
     if (drive === 'slot') {
       const hw = ds / 2, hl = (ds2 > 0 ? ds2 : slotLen(rb, ds)) / 2, a = Math.atan2(hw, hl);
       return { f: rect(hw, hl), corners: [a, -a, Math.PI - a, Math.PI + a], rmax: Math.hypot(hw, hl) };
@@ -421,7 +426,7 @@
   }
 
   // Vite. Testa appoggiata sul piano (z = 0), gambo verso l'alto.
-  // p: d, P, L, b, N, head (hex|cyl|button|csk), drive (none|hex|torx|cross|slot)
+  // p: d, P, L, b, N, head (hex|cyl|button|csk), drive (none|hex|torx|square|cross|slot)
   //    esagonale: s, k · rotonde: dk, k, ds, dt. Per la svasata L è la lunghezza totale.
   function bolt(p) {
     const g = build(boltRings(p).rings, p.N, false);

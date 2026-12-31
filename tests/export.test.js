@@ -42,7 +42,7 @@ for (const [sys, S] of Object.entries(Gen.SYS)) if (!only || only === sys) S.row
   }
   check(`${sys} ${row.name} rondella`, [{ kind: 'washer', p: { ...base, g: 0.3 } }]);
   ['hex', 'cyl', 'button', 'csk', 'set', 'rod'].forEach((head, i) => {
-    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot']) {
+    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'square', 'cross', 'slot']) {
       const g = [0, 0.1, 0.3][(n + i) % 3], h = Gen.headDefaults(row, head, drive, g, S.form);
       const L = Math.round(Math.max(8, row.d * 2.2 + (head === 'csk' ? row.d : 0)) * 10) / 10, b = n % 3 ? row.d * 1.3 : L;
       check(`${sys} ${row.name} ${head} ${drive}`, [{ kind: 'bolt', p: { ...base, g, nozzle: g === 0.3 ? 0.4 : 0, L, b, head, drive, lh, ...h } }]);

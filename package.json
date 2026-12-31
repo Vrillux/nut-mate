@@ -1,6 +1,6 @@
 {
   "name": "nut-mate",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "license": "MIT",
   "description": "Parametric generator of 3D-printable screws, nuts, washers, threaded rods, bearings and screw joints, in five languages",

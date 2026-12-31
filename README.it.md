@@ -6,7 +6,7 @@ Generatore di viti, dadi, rondelle, barre filettate e cuscinetti da stampare in 
 
 ![L'interfaccia di nut-mate con una vite M10, il dado e la rondella](docs/interfaccia.png)
 
-**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.4.0](CHANGELOG.it.md)
+**[Prova la demo](https://vrillux.github.io/nut-mate/)** · [Novità della 1.4.1](CHANGELOG.it.md)
 
 **C'è anche il plugin per OrcaSlicer**: nut-mate si apre in una sua scheda dentro lo slicer e aggiunge il pezzo al piatto. [Scopri il plugin e come installarlo](orcaslicer/README.md) (in inglese).
 
@@ -24,7 +24,7 @@ Scarichi un solo STL o 3MF con le due metà già girate nel verso giusto. Stampa
 
 - **Filetti con elica vera**: metrici ISO (M2–M30), UNC e UNF (da #4 a 1"), trapezoidali (TR8–TR40). Anche sinistrorsi e a più principi.
 - **Teste**: esagonale, cilindrica, bombata, svasata. In più grani e barre filettate.
-- **Impronte**: brugola, Torx, croce e taglio. Con i profili FDM il fondo dell'impronta è un cono, così si stampa a testa in giù senza supporti.
+- **Impronte**: brugola, Torx, Robertson (quadrata), croce e taglio. Con i profili FDM il fondo dell'impronta è un cono, così si stampa a testa in giù senza supporti.
 - **Cuscinetti**: classici e a rulli, stampati già montati, e boccole lisce. Misure dal 623 al 6806, oppure le tue.
 - **Profili di stampa**: ugelli da 0,2 / 0,4 / 0,6 / 0,8 mm e resina, ognuno con il suo gioco. Con i profili FDM anche la forma del dado si adatta alla stampa.
 - **Viti in due metà**: divise per il lungo e stampate sdraiate, così gli strati corrono lungo la vite ed è più difficile spezzarla. Due metà da incollare, oppure una **vite pieghevole** che esce in un pezzo solo: la chiudi e il dado la tiene insieme.
@@ -39,7 +39,7 @@ Scarichi un solo STL o 3MF con le due metà già girate nel verso giusto. Stampa
 
 | Filetti | Teste e impronte |
 |---|---|
-| ![Filetti metrico, UNC e trapezoidale](docs/filetti.png) | ![Sei forme di vite con le quattro impronte](docs/teste.png) |
+| ![Filetti metrico, UNC e trapezoidale](docs/filetti.png) | ![Sei forme di vite con le cinque impronte](docs/teste.png) |
 
 La vite pieghevole: si stampa sdraiata, la chiudi e il dado la tiene insieme, senza colla.
 
@@ -110,7 +110,7 @@ V-M8-L30-CIL-BRU-F4-S
 |---|---|
 | Pezzo | `V` vite · `T` vite, scheda Testa aperta · `D` dado · `R` rondella · `C` cuscinetto · `G` giunto |
 | Testa | `ESA` esagonale · `CIL` cilindrica · `BOM` bombata · `SVA` svasata · `GRA` grano · `BAR` barra filettata |
-| Impronta | `BRU` brugola · `TRX` Torx · `CRO` croce · `TAG` taglio · `NOI` nessuna |
+| Impronta | `BRU` brugola · `TRX` Torx · `ROB` Robertson · `CRO` croce · `TAG` taglio · `NOI` nessuna |
 | Cuscinetto | `CLA` classico · `RUL` a rulli · `BOC` boccola liscia |
 | Profilo | `F2` `F4` `F6` `F8` ugello · `RES` resina · `NOM` nominale · `PER` personalizzato |
 | Modalità | `S` Standard · `A` Avanzata |
@@ -123,7 +123,7 @@ In fondo si aggiunge solo ciò che è diverso dalla norma: una sigla seguita dal
 | Misura | `M8` `TR8x8` metriche e trapezoidali · `UNC1/4` `UNF#10` in pollici · `MD9` `UNCD7` `UNFD7` `TRD9` diametro personalizzato |
 | Filetto | `p` passo · `pr` principi · `fil` tratto filettato |
 | Testa | `ch` chiave · `ht` altezza testa · `dt` diametro testa |
-| Impronta | `u` misura utensile, come `u5` o `uT25` (`uX` personalizzata) · `ua` `ub` incavo: chiave della brugola (solo `ua`), A e B del Torx, apertura e braccio della croce, larghezza e lunghezza del taglio · `pi` profondità |
+| Impronta | `u` misura utensile, come `u5`, `uT25` o `u2` per la Robertson #2 (`uX` personalizzata) · `ua` `ub` incavo: chiave della brugola o lato della Robertson (solo `ua`), A e B del Torx, apertura e braccio della croce, larghezza e lunghezza del taglio · `pi` profondità |
 | Dado | `cd` chiave · `hd` altezza |
 | Rondella | `rf` foro · `re` diametro esterno · `rs` spessore |
 | Misura cuscinetto | `608` a norma · `9x24x7` la tua: foro × diametro esterno × larghezza |
@@ -185,8 +185,8 @@ npm test
 - I giunti vogliono un modello STL e il taglio è sempre piano e orizzontale, con il perno sulla metà sotto. Per tagliare in un'altra direzione, gira prima il modello e salvalo di nuovo. Se la superficie del modello ha dei buchi compare un avviso: controlla l'anteprima dello slicer prima di stampare.
 - I giochi dei profili sono valori di partenza: cambiano con stampante e materiale. Conviene stampare prima il [piatto di prova](#prima-prova-la-tua-stampante).
 - I cuscinetti sono per rotazioni lente e carichi leggeri, non per motori o parti di sicurezza.
-- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M5, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà, due viti M8 pieghevoli (testa esagonale e cilindrica) e giunti M8, M10 e M12. Il nuovo gioco dei filetti da 0,25 mm è stampato su M5, M8 e sui giunti; gli altri filetti li ho stampati a 0,3 mm. Le altre misure e gli altri ugelli sono calcolati e controllati dai test, ma non ancora stampati.
-- Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole.
+- Con un ugello da 0,4 mm ho stampato il 608 classico, il 608 a rulli, il 6803 classico, viti M4, M5, M6, M8 e TR8 con i loro dadi, una vite M8 in due metà, due viti M8 pieghevoli (testa esagonale e cilindrica) e giunti M8, M10 e M12. Il nuovo gioco dei filetti da 0,25 mm è stampato su M5, M8 e sui giunti; gli altri filetti li ho stampati a 0,3 mm. Le altre misure, gli altri ugelli e l'impronta Robertson sono calcolati e controllati dai test, ma non ancora stampati.
+- Le misure seguono le norme ISO e ASME, ma alcune sono semplificate, come le impronte a croce e le teste delle viti in pollici più piccole. L'impronta Robertson ha i fianchi dritti, mentre quella vera si stringe leggermente verso il fondo.
 - Le metà da incollare hanno, da circa M6 in su, i fori per spinotti di filamento da 1,75 mm, che tengono allineate le metà. Le viti pieghevoli non vogliono colla, ma le tiene chiuse solo il dado o un foro filettato. Se lo slicer mette la cucitura nello spazio tra le due teste, bloccala lì con il pennello delle cuciture, così le metà non si attaccano. Lo STEP contiene sempre la vite intera.
 - Lo STEP non c'è per un modello tagliato in due. Per gli altri pezzi richiede un tratto filettato di almeno 1,6 passi. Nei dadi e nelle teste molto bassi lo smusso degli spigoli è leggermente diverso da quello dell'STL.
 - I pezzi stampati non sostituiscono la bulloneria in metallo dove ci sono carichi o rischi per la sicurezza.

@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md) · **Italiano**
 
+## 1.4.1
+
+Impronta Robertson.
+
+### Nuovo
+
+- **Robertson**: l'impronta quadrata si aggiunge a brugola, Torx, croce e taglio, su tutte le teste con un incavo e sui grani. Le misure vanno da #00 a #4 e nut-mate sceglie quella usata di solito per la tua vite: #2 per M5, #3 per M6, #4 per M8. In modalità Avanzata puoi scegliere un'altra misura o scrivere il lato del quadrato.
+- **Seed**: la nuova sigla è `ROB`, per esempio `V-M5-L20-SVA-ROB-F4-S`.
+
+L'incavo ha lo stesso gioco e lo stesso fondo a cono della brugola. È controllato dai test ma non ancora stampato: se hai un cacciavite Robertson, dimmi come entra. I seed esistenti danno gli stessi pezzi di prima.
+
 ## 1.4.0
 
 Taglia un modello in due e riavvitalo.

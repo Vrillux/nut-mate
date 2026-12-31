@@ -18,10 +18,10 @@ add(script, new RegExp(`\\be\\.push\\(${STR}`, 'g'));
 add(script, /\be\.push\("([^"]+)"/g);
 add(gen, new RegExp(`errs\\.push\\((?:p\\.head === 'csk' \\? '(?:[^'\\\\]|\\\\.)*' : )?${STR}`, 'g'));
 
-const same = new Set(['nut-mate', 'Standard', 'Torx', 'STL', '3MF', 'STEP', 'M8 × 30', 'English', 'Italiano', 'Français', 'Español', 'Deutsch', '']); // uguali in tutte le lingue
+const same = new Set(['nut-mate', 'Standard', 'Torx', 'Robertson', 'STL', '3MF', 'STEP', 'M8 × 30', 'English', 'Italiano', 'Français', 'Español', 'Deutsch', '']); // uguali in tutte le lingue
 const holes = s => [...new Set(s.match(/\{\d\}/g))].sort().join();
 // sigle e misure che devono restare in ogni traduzione: M8, STEP, Torx, 1,75…
-const fixed = s => [...new Set(s.replace(/(\d),(\d)/g, '$1.$2').match(/\b(?:STEP|STL|3MF|UNC|UNF|Torx|T30|M\d+|\d+\.\d+|\d{2,})\b/g))].sort().join();
+const fixed = s => [...new Set(s.replace(/(\d),(\d)/g, '$1.$2').match(/\b(?:STEP|STL|3MF|UNC|UNF|Torx|Robertson|T30|M\d+|\d+\.\d+|\d{2,})\b/g))].sort().join();
 const errors = [];
 for (const lang of LANGS) {
   const T = I18N[lang], keys = new Set(Object.keys(T).map(k => k.trim()));

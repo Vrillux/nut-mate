@@ -36,7 +36,7 @@ const TESTS = {
   'senza WebGL la pagina funziona': async () => { await open(true); await put('lang', 'en'); return ok() && !!code() && /not available/.test($('load').textContent); },
   'ogni seed torna uguale': async () => {
     await open(); await put('lang', 'en');
-    for (const s of ['V-M8-L30-CIL-BRU-F4-S', 'V-TR8x8-L40-ESA-NOI-F6-A-SX', 'D-UNC1/4-L30-ESA-NOI-F4-A-hd7', 'V-M8-L30-ESA-NOI-F8-A-KD-gi0.45', 'C-608-RUL-F4-S', 'C-608-CLA-F4-A-gr0.35', 'C-9x22x7-CLA-F4-A', 'V-M8-L30-ESA-NOI-F4-S-KD-PG', 'V-M12-L50-ESA-NOI-F4-A-fil15']) {
+    for (const s of ['V-M8-L30-CIL-BRU-F4-S', 'V-TR8x8-L40-ESA-NOI-F6-A-SX', 'D-UNC1/4-L30-ESA-NOI-F4-A-hd7', 'V-M8-L30-ESA-NOI-F8-A-KD-gi0.45', 'C-608-RUL-F4-S', 'C-608-CLA-F4-A-gr0.35', 'C-9x22x7-CLA-F4-A', 'V-M8-L30-ESA-NOI-F4-S-KD-PG', 'V-M12-L50-ESA-NOI-F4-A-fil15', 'V-M5-L20-SVA-ROB-F4-S', 'T-M8-L30-CIL-ROB-F4-A-u3', 'V-UNC#8-L25-BOM-ROB-F4-S-KD', 'V-M6-L30-CIL-ROB-F4-A-uX-ua3.5']) {
       await seed(s);
       if (code() !== s || !ok()) return `${s} → ${code()} ${warn()}`;
     }
@@ -46,6 +46,12 @@ const TESTS = {
   'qualità inesistente: seed rifiutato': async () => /q50/.test(await seed('V-M8-L30-ESA-NOI-F4-A-q50')),
   'cambio ugello con impronta a taglio': async () => { await advanced(true); await seed('V-M8-L30-CIL-TAG-F4-A'); await put('prof', 'fdm8'); return ok() && code() === 'V-M8-L30-CIL-TAG-F8-A'; },
   'lama scelta su un grano': async () => { await seed('V-M8-L30-GRA-TAG-F4-A'); await put('tool', '1.6'); return ok(); },
+  'Robertson: numero giusto e nome nella descrizione': async () => {
+    await seed('V-M5-L20-SVA-ROB-F4-A');
+    const a = $('tool').value === '2' && $('ds').value === '2.86' && /Robertson #2/.test($('desc').textContent) && $('ds2').closest('label').offsetParent === null;
+    await put('ds', 3); const b = $('tool').value === 'custom' && /-uX-ua3$/.test(code()); await put('ds', 2.86);
+    return a && b && $('tool').value === '2' && code() === 'V-M5-L20-SVA-ROB-F4-A' && ok();
+  },
   'il tratto filettato segue la misura': async () => { await seed('V-M8-L30-ESA-NOI-F4-A'); await put('size', 'M12'); await put('L', 60); return $('b').value === '30' && code() === 'V-M12-L60-ESA-NOI-F4-A'; },
   'gioco a mano: l\'ugello resta': async () => { await seed('V-M8-L30-ESA-NOI-F8-A-KD'); await put('g', 0.45); const a = $('prof').value === 'custom' && /-F8-/.test(code()) && /0\.8 mm/.test($('profHint').textContent); await put('g', 0.5); return a && $('prof').value === 'fdm8'; },
   'cuscinetto personalizzato: in Standard torna al gioco giusto': async () => { await seed('C-608-CLA-PER-A'); await advanced(false); return $('rc').value === '0.3' && $('prof').value === 'fdm4'; },

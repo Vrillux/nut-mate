@@ -38,7 +38,7 @@ for (const [sys, S] of SYSTEMS) for (const row of S.rows) {
     check(`${sys} ${row.name} dado, gioco ${g}`, () => Gen.nut({ ...base, g, nozzle, lh: g === 0.2 }));
   check(`${sys} ${row.name} rondella`, () => Gen.washer({ ...base, g: 0.3 }));
   for (const head of ['hex', 'cyl', 'button', 'csk', 'set', 'rod'])
-    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot']) {
+    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'square', 'cross', 'slot']) {
       const L = Math.max(8, row.d * 1.5 + (head === 'csk' ? row.d : 0));
       const p = { ...base, g: 0.3, nozzle: 0.4, L, b: Math.min(L, row.d), head, drive, ...Gen.headDefaults(row, head, drive, 0.3, S.form) };
       check(`${sys} ${row.name} ${head}/${drive}`, () => {
@@ -47,6 +47,24 @@ for (const [sys, S] of SYSTEMS) for (const row of S.rows) {
         return Gen.bolt(p);
       });
     }
+}
+
+// Robertson: il cacciavite vero, spigoli compresi, entra con il gioco attorno; sulle viti in pollici il numero è quello d'uso
+for (const x of Gen.TOOLS.square) for (const [g, nozzle] of [[0, 0], [0.1, 0], [0.25, 0.4], [0.5, 0.8]]) if (!only || only === 'metric') {
+  const p = { ...Gen.SYS.metric.rows.find(r => r.name === 'M12'), N: 48, form: 'iso', starts: 1, g, nozzle, L: 30, b: 20, head: 'cyl', drive: 'square', dk: 18, k: 12, ds: x.ds, ds2: 0, dt: 6 };
+  check(`Robertson #${x.id}, gioco ${g}`, () => {
+    const m = Gen.bolt(p), at = [];
+    for (let i = 0; i < m.pos.length; i += 3) if (Math.abs(m.pos[i + 2] - p.dt) < 1e-5 && Math.abs(Math.hypot(m.pos[i], m.pos[i + 1]) - 2.6) < 2.4) /* non il centro del fondo */ at.push([m.pos[i], m.pos[i + 1]]);
+    const side = Math.min(...at.map(([a, b]) => Math.max(Math.abs(a), Math.abs(b)))), tip = Math.max(...at.map(([a, b]) => Math.hypot(a, b)));
+    if (at.length < 48 || side < x.ds / 2 + 0.35 * g - 1e-4 || side > x.ds / 2 + g / 2 + 1e-4) throw new Error(`lato ${(2 * side).toFixed(3)} per un cacciavite da ${x.ds}`);
+    if (Math.abs(tip - x.ds / Math.SQRT2 - g / 2) > 1e-4) throw new Error(`spigolo a ${tip.toFixed(3)} mm dall'asse`);
+    return m;
+  });
+}
+for (const [sys, S] of SYSTEMS) if (sys === 'unc' || sys === 'unf') for (const [name, id] of [['#4', '0'], ['#6', '1'], ['#8', '2'], ['#10', '2'], ['1/4"', '3'], ['5/16"', '4'], ['3/8"', '4']]) {
+  const row = S.rows.find(r => r.name.startsWith(name)), h = row && Gen.headDefaults(row, 'csk', 'square', 0.25, S.form);
+  count++;
+  if (!row || h.tool !== id) errors.push(`${sys} ${name}: Robertson ${h && h.tool} al posto di ${id}`);
 }
 
 // giunto a vite: pezzi chiusi, il perno entra nel foro e, strette fino in fondo, le due metà tornano allineate
@@ -129,7 +147,7 @@ const volume = ({ pos: P, idx: I }) => { let v = 0; for (let f = 0; f < I.length
 let pinned = 0, folded = 0;
 for (const [sys, S] of SYSTEMS) S.rows.forEach((row, n) => {
   for (const head of ['hex', 'cyl', 'button', 'csk', 'set', 'rod'])
-    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'cross', 'slot', 'none']) {
+    for (const drive of head === 'hex' || head === 'rod' ? ['none'] : ['hex', 'torx', 'square', 'cross', 'slot', 'none']) {
       const [g, nozzle] = [[0, 0], [0.1, 0], [0.2, 0.2], [0.3, 0.4], [0.5, 0.8]][n % 5], L = Math.max(8, row.d * (n % 2 ? 1.5 : 3) + (head === 'csk' ? row.d : 0));
       const p = { ...row, N: n % 3 ? 48 : 96, form: S.form, starts: row.starts || 1, g, nozzle, L, b: Math.min(L, row.d), lh: n % 2 === 1, head, drive, ...Gen.headDefaults(row, head, drive, g, S.form) };
       if (Gen.checkHead(p).length) continue;

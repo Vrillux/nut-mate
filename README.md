@@ -6,7 +6,7 @@ Generator of 3D-printable screws, nuts, washers, threaded rods and bearings. Cho
 
 ![The nut-mate interface with an M10 screw, its nut and washer](docs/interface.png)
 
-**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.4.0](CHANGELOG.md)
+**[Try the demo](https://vrillux.github.io/nut-mate/)** · [What's new in 1.4.1](CHANGELOG.md)
 
 **Also an OrcaSlicer plugin**: nut-mate opens in its own tab inside the slicer and adds the part to the plate. [See the plugin and how to install it](orcaslicer/README.md).
 
@@ -24,7 +24,7 @@ You get a single STL or 3MF with both halves already turned the right way. Print
 
 - **True helical threads**: ISO metric (M2–M30), UNC and UNF (#4 to 1"), trapezoidal (TR8–TR40). Left-handed and multi-start too.
 - **Heads**: hex, cylinder, button, countersunk. Plus set screws and threaded rods.
-- **Drives**: hex socket, Torx, Phillips and slot. With FDM profiles the bottom of the socket is a cone, so it prints head down without supports.
+- **Drives**: hex socket, Torx, Robertson (square), Phillips and slot. With FDM profiles the bottom of the socket is a cone, so it prints head down without supports.
 - **Bearings**: classic and roller, printed already assembled, plus plain bushings. Sizes from 623 to 6806, or your own.
 - **Print profiles**: 0.2 / 0.4 / 0.6 / 0.8 mm nozzles and resin, each with its own clearance. With FDM profiles the nut shape adapts to printing too.
 - **Screws in two halves**: split lengthwise and printed lying flat, so the layers run along the screw and it is harder to snap. Two halves to glue, or a **foldable screw** that prints as one piece: fold it shut and the nut holds it closed.
@@ -39,7 +39,7 @@ You get a single STL or 3MF with both halves already turned the right way. Print
 
 | Threads | Heads and drives |
 |---|---|
-| ![ISO metric, UNC and trapezoidal threads](docs/threads.png) | ![Six screw shapes with the four drives](docs/heads.png) |
+| ![ISO metric, UNC and trapezoidal threads](docs/threads.png) | ![Six screw shapes with the five drives](docs/heads.png) |
 
 The foldable screw: it prints flat, you fold it shut and the nut holds it closed, without glue.
 
@@ -110,7 +110,7 @@ V-M8-L30-CIL-BRU-F4-S
 |---|---|
 | Part | `V` screw · `T` screw, Head tab open · `D` nut · `R` washer · `C` bearing · `G` joint |
 | Head | `ESA` hex · `CIL` cylinder · `BOM` button · `SVA` countersunk · `GRA` set screw · `BAR` threaded rod |
-| Drive | `BRU` hex socket · `TRX` Torx · `CRO` Phillips · `TAG` slot · `NOI` none |
+| Drive | `BRU` hex socket · `TRX` Torx · `ROB` Robertson · `CRO` Phillips · `TAG` slot · `NOI` none |
 | Bearing | `CLA` classic · `RUL` roller · `BOC` plain bushing |
 | Profile | `F2` `F4` `F6` `F8` nozzle · `RES` resin · `NOM` nominal · `PER` custom |
 | Mode | `S` Standard · `A` Advanced |
@@ -123,7 +123,7 @@ Only what differs from the standard is added, at the end, as a tag followed by a
 | Size | `M8` `TR8x8` metric and trapezoidal · `UNC1/4` `UNF#10` inch · `MD9` `UNCD7` `UNFD7` `TRD9` custom diameter |
 | Thread | `p` pitch · `pr` starts · `fil` threaded length |
 | Head | `ch` wrench size · `ht` head height · `dt` head diameter |
-| Drive | `u` tool size, such as `u5` or `uT25` (`uX` custom) · `ua` `ub` recess: hex key size (`ua` only), Torx A and B, Phillips span and arm, slot width and length · `pi` depth |
+| Drive | `u` tool size, such as `u5`, `uT25` or `u2` for Robertson #2 (`uX` custom) · `ua` `ub` recess: hex key size or Robertson square (`ua` only), Torx A and B, Phillips span and arm, slot width and length · `pi` depth |
 | Nut | `cd` wrench size · `hd` height |
 | Washer | `rf` hole · `re` outer diameter · `rs` thickness |
 | Bearing size | `608` standard · `9x24x7` your own hole × outer diameter × width |
@@ -185,8 +185,8 @@ npm test
 - Joints need an STL model, and the cut is always flat and horizontal, with the stud on the lower half. To cut in another direction, turn the model first and save it again. If the surface of the model has holes, you get a warning: check the slicer preview before printing.
 - Profile clearances are starting values: they vary with printer and material. Print the [test plate](#test-your-printer-first) first.
 - Bearings are for slow rotation and light loads, not for motors or safety parts.
-- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic, M4, M5, M6, M8 and TR8 screws with their nuts, an M8 screw in two halves, two foldable M8 screws (hex and cylinder head) and M8, M10 and M12 joints. The new 0.25 mm thread clearance has been printed on M5, M8 and the joints; the other threads were printed at 0.3 mm. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
-- Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws.
+- With a 0.4 mm nozzle I have printed the 608 classic, the 608 roller, the 6803 classic, M4, M5, M6, M8 and TR8 screws with their nuts, an M8 screw in two halves, two foldable M8 screws (hex and cylinder head) and M8, M10 and M12 joints. The new 0.25 mm thread clearance has been printed on M5, M8 and the joints; the other threads were printed at 0.3 mm. The other sizes and nozzles, and the Robertson drive, are calculated and checked by the tests, but not printed yet.
+- Dimensions follow ISO and ASME standards, but some are simplified, such as Phillips drives and the heads of the smallest inch screws. The Robertson socket has straight sides, while the real one is slightly tapered.
 - Glued halves have holes from about M6 up for 1.75 mm filament pins that keep the halves aligned. Foldable screws need no glue, but only the nut or a threaded hole keeps them closed. If your slicer puts the seam in the gap between the two heads, block it there with seam painting, so the halves don't stick together. STEP files always contain the whole screw.
 - STEP is not available for a model cut in two. For the other parts it needs a threaded length of at least 1.6 pitches. On very thin nuts and heads the corner chamfer differs slightly from the STL.
 - Printed parts do not replace metal fasteners where there are loads or safety risks.

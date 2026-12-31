@@ -62,9 +62,9 @@ Don't use *Split to objects* on a roller bearing, or its rollers will be separat
 
 ## Heads and drives
 
-Hex, cylinder, button and countersunk heads, plus set screws and threaded rods. The drive can be a hex socket, Torx, Phillips or slot, sized for real tools. The bottom of the socket is a cone, so it prints head down without supports.
+Hex, cylinder, button and countersunk heads, plus set screws and threaded rods. The drive can be a hex socket, Torx, Robertson (square), Phillips or slot, sized for real tools. The bottom of the socket is a cone, so it prints head down without supports.
 
-![Six screw shapes with the four drives](images/05-heads-and-drives.jpg)
+![Six screw shapes with the five drives](images/05-heads-and-drives.jpg)
 
 ## Threads
 
@@ -97,7 +97,7 @@ Every configuration has a code. Send it to someone, they paste it and get the sa
 ## Good to know
 
 - The plugin does not use the network. It remembers only the language, the mode and the file format.
-- With a 0.4 mm nozzle I have printed M4 to M8 and TR8 screws, foldable M8 screws, M8, M10 and M12 joints, and the 608 and 6803 bearings. The other sizes and nozzles are calculated and checked by the tests, but not printed yet.
+- With a 0.4 mm nozzle I have printed M4 to M8 and TR8 screws, foldable M8 screws, M8, M10 and M12 joints, and the 608 and 6803 bearings. The other sizes and nozzles, and the Robertson drive, are calculated and checked by the tests, but not printed yet.
 - Printed parts don't replace metal ones where there's a load or a safety risk.
 
 If you print something, tell me your printer, your nozzle and which clearance fits best.
